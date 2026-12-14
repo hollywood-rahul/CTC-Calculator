@@ -175,7 +175,7 @@ const models=[['minWage','Fallback monthly wage benchmark (₹) (profiles withou
 let storageIssue='';
 let state;
 try{const raw=localStorage.getItem(KEY);state=raw?applyHraOnlyStructure(validateBackup(JSON.parse(raw))):seed();}catch{state=seed();storageIssue='Saved payroll could not be read. Restore a backup before making changes.';}
-let activeMonth='2027-01', view='employee', selected='', query='', extraSettings=false;
+let activeMonth='2027-01', view='salary', selected='', query='', extraSettings=false;
 const app=document.querySelector('#app'), status=document.querySelector('#status');
 function say(message){status.textContent=message}
 if(storageIssue)say(storageIssue);
@@ -239,7 +239,7 @@ function render(){
  document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-current',String(b.dataset.view===(view==='payroll'?'register':view==='employee'?'people':view))));
  if(view==='register')registerView();
  else if(view==='people')peopleView();
- else if(view==='employee')employeeView();
+ else if(['employee','salary','ctc'].includes(view))employeeView();
  else if(view==='payroll')payrollView();
  else settingsView();
 }
@@ -269,8 +269,10 @@ function employeeView(){
   field('code','Employee code',e.code,{type:'text'})+
   field('store','Store / location',e.store,{type:'text',required:false})+
   field('role','Role',e.role,{type:'text',required:false});
- const salary=select('salaryMode','Enter salary as',Object.keys(salaryEntryModes),'Monthly gross')+
-  field('gross','<span id=salaryAmountLabel>Monthly Gross Salary (₹)</span>',e.id?Math.round(fixedGross(e,state.config)):'',{min:1,max:100000000,step:1,cls:'basic'});
+ const calculator=view==='salary'||view==='ctc';
+ const initialMode=view==='ctc'?'Monthly CTC':'Monthly gross';
+ const salary=select('salaryMode','Enter salary as',Object.keys(salaryEntryModes),initialMode)+
+  field('gross','<span id=salaryAmountLabel>Monthly Gross Salary (₹)</span>',e.id?Math.round(fixedGross(e,state.config)):calculator?25000:'',{min:1,max:100000000,step:1,cls:'basic'});
  const selectedStructure=e.wageStructure===legacyZoneA?zoneAWages[0].option:e.wageStructure??percentageSplit;
  const availableStructures=selectedStructure===retiredZoneB?[...wageStructures,retiredZoneB]:wageStructures;
  const structure=select('wageStructure','Basic Pay structure',availableStructures,selectedStructure,option=>
@@ -281,7 +283,7 @@ function employeeView(){
  const coverage=select('pf','PF basis',['Capped','Full','Excluded'],e.pf)+select('esi','ESI coverage',['Covered','Auto','Excluded'],e.esi)+
   field('agencyFee','Agency fee (% of gross, if applicable)',e.agencyFee,{max:100,required:false})+field('relief','Backup staffing (₹/month, if applicable)',e.relief,{required:false});
  const benefits=[['pt','Professional tax'],['lwf','Labour welfare fund'],['gratuity','Long-term service provision']].map(([k,l])=>check(k,l,e[k])).join('');
- app.innerHTML='<div class="employee-screen"><div class="bar"><div><h1>'+(e.id?'Edit employee':'Add employee')+'</h1>'+
+ app.innerHTML='<div class="employee-screen"><div class="bar"><div><h1>'+(calculator?(view==='ctc'?'CTC Calculator':'Salary Calculator'):e.id?'Edit employee':'Add employee')+'</h1>'+
   (e.id?'<div class="muted">'+html(e.name)+' · '+html(e.code)+'</div>':'')+'</div><div class="actions">'+button('people','Back to employees')+
   button('printSalary','Print A4')+button('salaryExcel','Download Excel')+'<button type="submit" form="employeeForm" class="primary">Save employee</button></div></div>'+
   '<form id="employeeForm" class="employee-inputs"><article><h2 class="form-heading">Employee details</h2><div class="grid">'+details+'</div></article>'+
@@ -289,6 +291,7 @@ function employeeView(){
   '<article><h2 class="form-heading">Bonus budget and payout</h2><div class="grid">'+bonus+'</div><small>The company budget uses one month of modelled wages after HRA exclusion and any add-back. Choose Enter annual provision to use a confirmed amount in CTC.</small></article>'+
   '<details><summary>Payroll coverage and optional costs</summary><div class="grid">'+coverage+'</div><div class="grid">'+benefits+'</div><div id="pfComparison"></div></details></form>'+
   '<div id="employeePreview" class="employee-calculations"></div></div>';
+ if(calculator){const form=document.querySelector('#employeeForm');const details=form.querySelector('article');details.style.display='none';details.querySelectorAll('input').forEach(input=>input.required=false);form.querySelector('details').open=true;document.querySelector('button[form=employeeForm]').style.display='none';form.classList.add('calculator-inputs');}
  employeePreview();
 }
 function bonusComparison(x){
@@ -700,6 +703,7 @@ app.addEventListener('submit',ev=>{
  ev.preventDefault();const f=ev.target;const get=k=>f.elements[k].value;const num=k=>Number(get(k));const next=snapshot(state);
  if(storageIssue){say(storageIssue);return}
  if(f.id==='employeeForm'){
+  if(view==='salary'||view==='ctc')return;
   const old=next.people.find(x=>x.id===selected);
   const e={...employeeDefaults,...old,id:old?.id||(globalThis.crypto?.randomUUID?.()??('emp-'+Date.now()+'-'+Math.random().toString(36).slice(2)))};
   for(const k of ['code','name','store','role','pf','esi'])e[k]=get(k).trim();
