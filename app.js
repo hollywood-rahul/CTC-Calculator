@@ -322,7 +322,10 @@ function employeePreview(){
  const estimate=renderPfComparison(f,gross);
  const preview=document.querySelector('#employeePreview');
  if(!estimate){
-  preview.innerHTML='<p class="muted">'+(issue?html(issue):mode.key&&entered>0?'Enter a target achievable within the gross salary limit.':'Enter a salary amount to see the calculation.')+'</p>';
+  const profile=employeePayProfile(f,0);
+  const floor=employeeWageFloor(profile,state.config);
+  const message=issue||(entered>0&&floor>0?(mode.key?'The target may be below the minimum achievable for this Basic Pay structure. Increase the target or choose another structure.':'The entered salary cannot be calculated for this Basic Pay structure. Check the minimum gross of '+cash(floor)+'.'):'Enter a valid salary amount to see the calculation.');
+  preview.innerHTML='<h2>Salary calculation</h2><div class="cards">'+metric('Entered '+mode.name,entered)+(floor>0?metric('Selected Basic Pay floor',floor):'')+'<div class="metric">Estimated take-home: —</div><div class="metric">Monthly fixed CTC: —</div>'+'</div><p class="notice" role="alert">'+html(message)+'</p>';
   return;
  }
  const targetNote=mode.key?'<p class="notice">Target '+mode.name+' '+cash(entered)+' · Calculated '+mode.name+' '+cash(estimate[mode.key])+'</p>':'';
@@ -681,7 +684,7 @@ app.addEventListener('input',ev=>{
  const el=ev.target;
  if(el.id==='search'){query=el.value;document.querySelector('#recordTable').innerHTML=recordTable(state.records.filter(r=>r.month===activeMonth&&[r.employee.name,r.employee.code,r.employee.store].join(' ').toLowerCase().includes(query.toLowerCase())));}
  if(el.form?.id==='employeeForm'){
-  if(el.name==='salaryMode')el.form.elements.gross.value='';
+  // Preserve the entered amount when changing salary input mode.
   employeePreview();
  }
  if(el.form?.id==='payForm')payrollPreview();
