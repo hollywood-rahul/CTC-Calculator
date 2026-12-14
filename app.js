@@ -307,6 +307,8 @@ function employeePreview(){
  const mode=salaryEntryModes[f.elements.salaryMode?.value]??salaryEntryModes['Monthly gross'];
  const entered=Number(f.elements.gross.value);
  const structure=f.elements.wageStructure?.value??percentageSplit;
+ const basicOption=Array.from(f.elements.salaryMode.options||[]).find(o=>o.value==='Monthly basic');
+ if(basicOption)basicOption.disabled=structure!==percentageSplit;
  const custom=f.elements.customFloor;
  if(custom){custom.disabled=structure!==customWageFloor;custom.required=!custom.disabled;}
  const issue=salaryStructureIssue(f);
@@ -325,7 +327,7 @@ function employeePreview(){
   const profile=employeePayProfile(f,0);
   const floor=employeeWageFloor(profile,state.config);
   const message=issue||(entered>0&&floor>0?(mode.key?'The target may be below the minimum achievable for this Basic Pay structure. Increase the target or choose another structure.':'The entered salary cannot be calculated for this Basic Pay structure. Check the minimum gross of '+cash(floor)+'.'):'Enter a valid salary amount to see the calculation.');
-  preview.innerHTML='<h2>Salary calculation</h2><div class="cards">'+metric('Entered '+mode.name,entered)+(floor>0?metric('Selected Basic Pay floor',floor):'')+'<div class="metric">Estimated take-home: —</div><div class="metric">Monthly fixed CTC: —</div>'+'</div><p class="notice" role="alert">'+html(message)+'</p>';
+  preview.innerHTML='<h2>Salary calculation</h2><div class="cards">'+metric('Entered '+(mode.name||mode.label),entered)+(floor>0?metric('Selected Basic Pay floor',floor):'')+'<div class="metric">Estimated take-home: —</div><div class="metric">Monthly fixed CTC: —</div>'+'</div><p class="notice" role="alert">'+html(message)+'</p>';
   return;
  }
  const targetNote=mode.key?'<p class="notice">Target '+mode.name+' '+cash(entered)+' · Calculated '+mode.name+' '+cash(estimate[mode.key])+'</p>':'';
@@ -352,7 +354,10 @@ function grossForSalaryTarget(profile,target,config,month,key){
  const inputs=monthlyDefaults(month);
  const value=gross=>calculate({...profile,gross},inputs,config,month)[key];
  const limit=100000000;
- let lo=0,hi=Math.min(limit,key==='annual'?Math.ceil(target/12):target);
+ const floor=Math.max(1,employeeWageFloor(profile,config)||1);
+ if(value(floor)>target)return 0;
+ if(value(floor)===target)return floor;
+ let lo=floor,hi=Math.max(floor,Math.min(limit,key==='annual'?Math.ceil(target/12):target));
  while(value(hi)<target){
   if(hi===limit)return 0;
   hi=Math.min(limit,hi*2);
@@ -685,6 +690,13 @@ app.addEventListener('input',ev=>{
  if(el.id==='search'){query=el.value;document.querySelector('#recordTable').innerHTML=recordTable(state.records.filter(r=>r.month===activeMonth&&[r.employee.name,r.employee.code,r.employee.store].join(' ').toLowerCase().includes(query.toLowerCase())));}
  if(el.form?.id==='employeeForm'){
   // Preserve the entered amount when changing salary input mode.
+  if(el.name==='wageStructure'&&el.value!==percentageSplit&&el.form.elements.salaryMode.value==='Monthly basic'){
+   const previous=Number(el.form.elements.gross.value);
+   const gross=Math.round(previous*(1+total(state.config.rates)/100));
+   el.form.elements.salaryMode.value='Monthly gross';
+   if(previous>0)el.form.elements.gross.value=String(gross);
+   say('Basic Pay is set by the selected wage structure. Converted the previous Basic Pay input to estimated monthly gross.');
+  }
   employeePreview();
  }
  if(el.form?.id==='payForm')payrollPreview();
