@@ -146,7 +146,8 @@ function calculate(e,p,c,m,fixed=fixedSalary(e,c)){
   cash(bonusWage)+' × '+(Math.abs(c.bonusRate-100/12)<1e-9?'8.33% (exactly 8⅓%)':rnd(c.bonusRate,4)+'%');
  const gratuity=e.gratuity?Math.max(regularWage,statutoryWage)*c.gratuityDays/c.gratuityDivisor/12:0;
  const erLwf=e.lwf?c.lwfEmployer/6:0;
- const leaveAnnual=grossFixed/26*14;
+ const leaveDays=Number.isInteger(e.leaveDays)&&e.leaveDays>=0&&e.leaveDays<=365?e.leaveDays:14;
+ const leaveAnnual=grossFixed/26*leaveDays;
  const leave=leaveAnnual/12;
  const ctc=rnd(leave+gross+erPf+edli+admin+erEsi+bonus+gratuity+erLwf-p.bonusCash);
  const erCosts=erPf+edli+admin+erEsi+erLwf;
@@ -165,7 +166,7 @@ function calculate(e,p,c,m,fixed=fixedSalary(e,c)){
  const agency=rnd(gross*e.agencyFee/100);
  const feeGst=rnd(e.agencyFee>0?(gross+erPf+edli+admin+erEsi+(lwf?c.lwfEmployer:0)+p.reimburse+bonus+gratuity-p.bonusCash+agency)*c.gst/100*(1-c.gstRecovery/100):0);
  const company=rnd(ctc+agency+feeGst+e.relief+p.reimburse+p.oneOff);
- return {leave,leaveAnnual,bonusMode,annualBonus,bonusBudgetBase,bonusWage,bonusCeiling:Math.max(applicableMin,c.bonusFloor),bonusEligible:regularWage<=c.bonusLimit,fixed,grossFixed,grossEarned,fixedIncluded,exclusionThreshold:c.excludedShare,regularWage,statutoryWage,gross,incentive,ot,pf,pfWage:pfBase(statutoryWage),erPf,edli,admin,esi,erEsi,pt,lwf,take,ctc,ctcParts,fixedCtc:rnd(fixedCtc),annual:rnd(fixedCtc*12),company,bonus,gratuity,erCosts,agency,feeGst,cash:rnd(take+p.reimburse),warnings:[annualBonus==null&&['Pending review','Enter annual provision'].includes(bonusMode)?'Bonus provision is pending review. Confirm before finalising payroll.':'',zoneAWages.slice(1).some(rate=>rate.option===e.wageStructure)?'Zone A reference rate selected. Verify the wage schedule for this employee’s role.':'',datedWageFloorExpired(e,m,c)?'This wage preset is outside its effective period. Set the rates for this payroll month.':'',grossFixed-fixed[2]<applicableMin?'Check the entered minimum wage against fixed wages excluding HRA.':'',pf+esi+pt+lwf+p.tds+p.deductions>statutoryWage/2?'Review deductions against the modeled wage limit.':'',take<0?'Take-home is negative. Review payroll inputs.':''].filter(Boolean)};
+ return {leave,leaveAnnual,leaveDays,bonusMode,annualBonus,bonusBudgetBase,bonusWage,bonusCeiling:Math.max(applicableMin,c.bonusFloor),bonusEligible:regularWage<=c.bonusLimit,fixed,grossFixed,grossEarned,fixedIncluded,exclusionThreshold:c.excludedShare,regularWage,statutoryWage,gross,incentive,ot,pf,pfWage:pfBase(statutoryWage),erPf,edli,admin,esi,erEsi,pt,lwf,take,ctc,ctcParts,fixedCtc:rnd(fixedCtc),annual:rnd(fixedCtc*12),company,bonus,gratuity,erCosts,agency,feeGst,cash:rnd(take+p.reimburse),warnings:[annualBonus==null&&['Pending review','Enter annual provision'].includes(bonusMode)?'Bonus provision is pending review. Confirm before finalising payroll.':'',zoneAWages.slice(1).some(rate=>rate.option===e.wageStructure)?'Zone A reference rate selected. Verify the wage schedule for this employee’s role.':'',datedWageFloorExpired(e,m,c)?'This wage preset is outside its effective period. Set the rates for this payroll month.':'',grossFixed-fixed[2]<applicableMin?'Check the entered minimum wage against fixed wages excluding HRA.':'',pf+esi+pt+lwf+p.tds+p.deductions>statutoryWage/2?'Review deductions against the modeled wage limit.':'',take<0?'Take-home is negative. Review payroll inputs.':''].filter(Boolean)};
 }
 function seed(){
  const month='2027-01';
@@ -214,7 +215,7 @@ function fixedCtcRows(x){
  const subtotal=total(components.map(([, , amount])=>amount));
  return [...components,
   [fixedCtcSubtotal,'Gross pay, employer contributions and bonus provision',subtotal],
-  ['Leave provision','Fixed monthly gross ÷ 26 × 14 days ÷ 12',x.leave,x.leaveAnnual],
+  ['Leave provision','Fixed monthly gross ÷ 26 × '+x.leaveDays+' days ÷ 12',x.leave,x.leaveAnnual],
   ['Total including leave before gratuity','Fixed CTC before gratuity + leave provision',subtotal+x.leave],
   x.ctcParts.at(-1),
   [finalFixedCtc,'Total including leave plus gratuity provision',x.fixedCtc,x.annual]];
@@ -283,7 +284,7 @@ function employeeView(){
   Object.hasOwn(wbWageFloors,option)?option.replace(' · Jul–Dec 2026','')+' · '+whole.format(employeeWageFloor({wageStructure:option},state.config))+'/month':option)+
   field('customFloor','Verified monthly rate (₹)',e.customFloor,{min:1,max:100000000,step:1,required:false});
  const bonus=select('bonusMode','Include in CTC',bonusChoices,bonusSelection(e))+
-  field('bonusAnnual','Confirmed annual bonus amount (₹)',e.bonusAnnual,{required:false});
+  field('bonusAnnual','Confirmed annual bonus amount (₹)',e.bonusAnnual,{required:false})+field('leaveDays','Annual leave days (gross pay basis)',e.leaveDays??14,{min:0,max:365,step:1});
  const coverage=select('pf','PF basis',['Capped','Full','Excluded'],e.pf)+select('esi','ESI coverage',['Covered','Auto','Excluded'],e.esi)+
   field('agencyFee','Agency fee (% of gross, if applicable)',e.agencyFee,{max:100,required:false})+field('relief','Backup staffing (₹/month, if applicable)',e.relief,{required:false});
  const benefits=[['pt','Professional tax'],['lwf','Labour welfare fund'],['gratuity','Long-term service provision']].map(([k,l])=>check(k,l,e[k])).join('');
@@ -331,7 +332,7 @@ function employeePreview(){
   const profile=employeePayProfile(f,0);
   const floor=employeeWageFloor(profile,state.config);
   const message=issue||(entered>0&&floor>0?(mode.key?'The target may be below the minimum achievable for this Basic Pay structure. Increase the target or choose another structure.':'The entered salary cannot be calculated for this Basic Pay structure. Check the minimum gross of '+cash(floor)+'.'):'Enter a valid salary amount to see the calculation.');
-  preview.innerHTML='<h2>Salary calculation</h2><div class="cards">'+metric('Entered '+(mode.name||mode.label),entered)+(floor>0?metric('Selected Basic Pay floor',floor):'')+'<div class="metric">Estimated take-home: —</div><div class="metric">Monthly fixed CTC: —</div>'+'</div><p class="notice" role="alert">'+html(message)+'</p>';
+  preview.innerHTML='<h2>Salary calculation</h2><div class="cards">'+metric('Entered '+(mode.name||mode.label),Number.isFinite(entered)?entered:0)+(floor>0?metric('Selected Basic Pay floor',floor):'')+'<div class="metric">Estimated take-home: —</div><div class="metric">Monthly fixed CTC: —</div>'+'</div><p class="notice" role="alert">'+html(message)+'</p>';
   return;
  }
  const targetNote=mode.key?'<p class="notice">Target '+mode.name+' '+cash(entered)+' · Calculated '+mode.name+' '+cash(estimate[mode.key])+'</p>':'';
@@ -343,7 +344,7 @@ function employeePreview(){
 }
 function employeePayProfile(form,gross){
  const get=(key,fallback)=>form.elements[key]?.value??fallback;
- const profile={...employeeDefaults,gross,pf:get('pf','Capped'),esi:get('esi','Covered'),agencyFee:Number(get('agencyFee',0)),relief:Number(get('relief',0))};
+ const profile={...employeeDefaults,gross,leaveDays:Number(get('leaveDays',14)),pf:get('pf','Capped'),esi:get('esi','Covered'),agencyFee:Number(get('agencyFee',0)),relief:Number(get('relief',0))};
  for(const key of ['pt','lwf','gratuity'])profile[key]=form.elements[key]?.checked??employeeDefaults[key];
  return {...profile,...readBonusChoice(form),wageStructure:get('wageStructure',percentageSplit),customFloor:get('wageStructure',percentageSplit)===customWageFloor?Number(get('customFloor',0)):0};
 }
@@ -377,6 +378,7 @@ function grossForSalaryTarget(profile,target,config,month,key){
 }
 function salaryStructureIssue(form){
  const profile=employeePayProfile(form,0);
+ if(form.elements.leaveDays?.value===''||!Number.isInteger(profile.leaveDays)||profile.leaveDays<0||profile.leaveDays>365)return 'Enter annual leave days between 0 and 365 (whole days).';
  if(profile.wageStructure===percentageSplit)return '';
  const floor=employeeWageFloor(profile,state.config);
  if(!Number.isSafeInteger(floor)||floor<1||floor>100000000)return 'Enter a verified monthly minimum wage in whole rupees.';
@@ -503,7 +505,7 @@ function validateBackup(data){
  const array=(a,n,test)=>Array.isArray(a)&&a.length===n&&a.every(test);
  const config=c=>c&&(c.zoneASchedule===undefined||validZoneASchedule(c.zoneASchedule))&&array(c.rates,7,number)&&array(c.caps,5,number)&&models.every(([k,_,min,max])=>range(c[k],min,max))&&array(c.ptLimits,4,number)&&c.ptLimits.every((v,i)=>i===0||v>c.ptLimits[i-1])&&array(c.ptRates,4,number);
  const str=x=>typeof x==='string'&&x.length<=150;
- const employee=e=>e&&(e.wageStructure===undefined||wageStructures.includes(e.wageStructure)||Object.hasOwn(wbWageFloors,e.wageStructure))&&(e.wageStructure!==customWageFloor||(Number.isSafeInteger(e.customFloor)&&range(e.customFloor,1,100000000)))&&['id','code','name','store','role'].every(k=>str(e[k]))&&e.id&&e.code&&e.name&&(e.gross===undefined?range(e.basic,.01):Number.isSafeInteger(e.gross)&&range(e.gross,1,100000000))&&range(e.agencyFee,0,100)&&number(e.relief)&&['Sample','Employee'].includes(e.kind)&&['Capped','Full','Excluded'].includes(e.pf)&&['Auto','Covered','Excluded'].includes(e.esi)&&['pt','lwf','gratuity','bonus'].every(k=>typeof e[k]==='boolean')&&(e.bonusMode===undefined||e.bonusMode===legacyGrossBonus||bonusChoices.includes(e.bonusMode))&&(e.bonusMode!=='Enter annual provision'||number(e.bonusAnnual));
+ const employee=e=>e&&(e.leaveDays===undefined||(Number.isInteger(e.leaveDays)&&e.leaveDays>=0&&e.leaveDays<=365))&&(e.wageStructure===undefined||wageStructures.includes(e.wageStructure)||Object.hasOwn(wbWageFloors,e.wageStructure))&&(e.wageStructure!==customWageFloor||(Number.isSafeInteger(e.customFloor)&&range(e.customFloor,1,100000000)))&&['id','code','name','store','role'].every(k=>str(e[k]))&&e.id&&e.code&&e.name&&(e.gross===undefined?range(e.basic,.01):Number.isSafeInteger(e.gross)&&range(e.gross,1,100000000))&&range(e.agencyFee,0,100)&&number(e.relief)&&['Sample','Employee'].includes(e.kind)&&['Capped','Full','Excluded'].includes(e.pf)&&['Auto','Covered','Excluded'].includes(e.esi)&&['pt','lwf','gratuity','bonus'].every(k=>typeof e[k]==='boolean')&&(e.bonusMode===undefined||e.bonusMode===legacyGrossBonus||bonusChoices.includes(e.bonusMode))&&(e.bonusMode!=='Enter annual provision'||number(e.bonusAnnual));
  if(!data||data.version!==1||!config(data.config)||!Array.isArray(data.people)||!Array.isArray(data.records)||!data.people.every(employee))fail();
  const ids=new Set(data.people.map(e=>e.id));
  if(ids.size!==data.people.length||new Set(data.people.map(e=>e.code.toLowerCase())).size!==ids.size)fail();
@@ -733,6 +735,7 @@ app.addEventListener('submit',ev=>{
   e.wageStructure=profile.wageStructure;
   e.customFloor=profile.customFloor;
   delete e.leaveAnnual;
+  e.leaveDays=profile.leaveDays;
   delete e.basic;
   for(const k of ['pt','lwf','gratuity'])e[k]=f.elements[k].checked;
   Object.assign(e,readBonusChoice(f));
