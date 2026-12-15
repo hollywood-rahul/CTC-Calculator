@@ -146,7 +146,7 @@ function calculate(e,p,c,m,fixed=fixedSalary(e,c)){
   cash(bonusWage)+' × '+(Math.abs(c.bonusRate-100/12)<1e-9?'8.33% (exactly 8⅓%)':rnd(c.bonusRate,4)+'%');
  const gratuity=e.gratuity?Math.max(regularWage,statutoryWage)*c.gratuityDays/c.gratuityDivisor/12:0;
  const erLwf=e.lwf?c.lwfEmployer/6:0;
- const leaveAnnual=Number.isFinite(e.leaveAnnual)&&e.leaveAnnual>=0?e.leaveAnnual:0;
+ const leaveAnnual=grossFixed/26*14;
  const leave=leaveAnnual/12;
  const ctc=rnd(leave+gross+erPf+edli+admin+erEsi+bonus+gratuity+erLwf-p.bonusCash);
  const erCosts=erPf+edli+admin+erEsi+erLwf;
@@ -214,7 +214,7 @@ function fixedCtcRows(x){
  const subtotal=total(components.map(([, , amount])=>amount));
  return [...components,
   [fixedCtcSubtotal,'Gross pay, employer contributions and bonus provision',subtotal],
-  ['Leave provision','Entered annual leave provision ÷ 12',x.leave,x.leaveAnnual],
+  ['Leave provision','Fixed monthly gross ÷ 26 × 14 days ÷ 12',x.leave,x.leaveAnnual],
   ['Total including leave before gratuity','Fixed CTC before gratuity + leave provision',subtotal+x.leave],
   x.ctcParts.at(-1),
   [finalFixedCtc,'Total including leave plus gratuity provision',x.fixedCtc,x.annual]];
@@ -283,7 +283,7 @@ function employeeView(){
   Object.hasOwn(wbWageFloors,option)?option.replace(' · Jul–Dec 2026','')+' · '+whole.format(employeeWageFloor({wageStructure:option},state.config))+'/month':option)+
   field('customFloor','Verified monthly rate (₹)',e.customFloor,{min:1,max:100000000,step:1,required:false});
  const bonus=select('bonusMode','Include in CTC',bonusChoices,bonusSelection(e))+
-  field('bonusAnnual','Confirmed annual bonus amount (₹)',e.bonusAnnual,{required:false})+field('leaveAnnual','Annual leave provision (₹)',e.leaveAnnual??0,{required:false});
+  field('bonusAnnual','Confirmed annual bonus amount (₹)',e.bonusAnnual,{required:false});
  const coverage=select('pf','PF basis',['Capped','Full','Excluded'],e.pf)+select('esi','ESI coverage',['Covered','Auto','Excluded'],e.esi)+
   field('agencyFee','Agency fee (% of gross, if applicable)',e.agencyFee,{max:100,required:false})+field('relief','Backup staffing (₹/month, if applicable)',e.relief,{required:false});
  const benefits=[['pt','Professional tax'],['lwf','Labour welfare fund'],['gratuity','Long-term service provision']].map(([k,l])=>check(k,l,e[k])).join('');
@@ -343,7 +343,7 @@ function employeePreview(){
 }
 function employeePayProfile(form,gross){
  const get=(key,fallback)=>form.elements[key]?.value??fallback;
- const profile={...employeeDefaults,gross,leaveAnnual:Math.max(0,Number(get('leaveAnnual',0))||0),pf:get('pf','Capped'),esi:get('esi','Covered'),agencyFee:Number(get('agencyFee',0)),relief:Number(get('relief',0))};
+ const profile={...employeeDefaults,gross,pf:get('pf','Capped'),esi:get('esi','Covered'),agencyFee:Number(get('agencyFee',0)),relief:Number(get('relief',0))};
  for(const key of ['pt','lwf','gratuity'])profile[key]=form.elements[key]?.checked??employeeDefaults[key];
  return {...profile,...readBonusChoice(form),wageStructure:get('wageStructure',percentageSplit),customFloor:get('wageStructure',percentageSplit)===customWageFloor?Number(get('customFloor',0)):0};
 }
@@ -732,7 +732,7 @@ app.addEventListener('submit',ev=>{
   const profile=employeePayProfile(f,e.gross);
   e.wageStructure=profile.wageStructure;
   e.customFloor=profile.customFloor;
-  e.leaveAnnual=profile.leaveAnnual;
+  delete e.leaveAnnual;
   delete e.basic;
   for(const k of ['pt','lwf','gratuity'])e[k]=f.elements[k].checked;
   Object.assign(e,readBonusChoice(f));
