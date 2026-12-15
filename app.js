@@ -284,7 +284,7 @@ function employeeView(){
   Object.hasOwn(wbWageFloors,option)?option.replace(' · Jul–Dec 2026','')+' · '+whole.format(employeeWageFloor({wageStructure:option},state.config))+'/month':option)+
   field('customFloor','Verified monthly rate (₹)',e.customFloor,{min:1,max:100000000,step:1,required:false});
  const bonus=select('bonusMode','Include in CTC',bonusChoices,bonusSelection(e))+
-  field('bonusAnnual','Confirmed annual bonus amount (₹)',e.bonusAnnual,{required:false})+field('leaveDays','Annual leave days (gross pay basis)',e.leaveDays??14,{min:0,max:365,step:1});
+  field('bonusAnnual','Confirmed annual bonus amount (₹)',e.bonusAnnual,{required:false});
  const coverage=select('pf','PF basis',['Capped','Full','Excluded'],e.pf)+select('esi','ESI coverage',['Covered','Auto','Excluded'],e.esi)+
   field('agencyFee','Agency fee (% of gross, if applicable)',e.agencyFee,{max:100,required:false})+field('relief','Backup staffing (₹/month, if applicable)',e.relief,{required:false});
  const benefits=[['pt','Professional tax'],['lwf','Labour welfare fund'],['gratuity','Long-term service provision']].map(([k,l])=>check(k,l,e[k])).join('');
@@ -292,7 +292,7 @@ function employeeView(){
   (e.id?'<div class="muted">'+html(e.name)+' · '+html(e.code)+'</div>':'')+'</div><div class="actions">'+button('people','Back to employees')+
   button('printSalary','Print A4')+button('salaryExcel','Download Excel')+'<button type="submit" form="employeeForm" class="primary">Save employee</button></div></div>'+
   '<form id="employeeForm" class="employee-inputs"><article><h2 class="form-heading">Employee details</h2><div class="grid">'+details+'</div></article>'+
-  '<article><h2 class="form-heading">Salary input</h2><div class="grid">'+salary+structure+'</div>'+zoneAWageTable()+'<small>For a wage-floor structure, enter gross, take-home or CTC. Basic Pay starts at the selected wage floor and rises to the modelled 50% wage floor where needed. The rest becomes HRA. Whole-rupee rounding keeps the fixed-pay PF estimate from increasing.</small></article>'+
+  '<article><h2 class="form-heading">Salary input</h2><div class="grid">'+salary+structure+field('leaveDays','Annual leave days (gross pay basis)',e.leaveDays??14,{min:0,max:365,step:1})+'</div>'+zoneAWageTable()+'<small>For a wage-floor structure, enter gross, take-home or CTC. Basic Pay starts at the selected wage floor and rises to the modelled 50% wage floor where needed. The rest becomes HRA. Whole-rupee rounding keeps the fixed-pay PF estimate from increasing.</small></article>'+
   '<article><h2 class="form-heading">Bonus budget and payout</h2><div class="grid">'+bonus+'</div><small>The company budget uses one month of modelled wages after HRA exclusion and any add-back. Choose Enter annual provision to use a confirmed amount in CTC.</small></article>'+
   '<details><summary>Payroll coverage and optional costs</summary><div class="grid">'+coverage+'</div><div class="grid">'+benefits+'</div><div id="pfComparison"></div></details></form>'+
   '<div id="employeePreview" class="employee-calculations"></div></div>';
@@ -337,7 +337,7 @@ function employeePreview(){
  }
  const targetNote=mode.key?'<p class="notice">Target '+mode.name+' '+cash(entered)+' · Calculated '+mode.name+' '+cash(estimate[mode.key])+'</p>':'';
  preview.innerHTML='<h2>Salary calculation</h2><div class="cards">'+metric('Fixed monthly gross',gross)+metric('Estimated take-home',estimate.take)+
-  metric('Final monthly fixed CTC',estimate.fixedCtc)+metric('Final yearly fixed CTC',estimate.annual)+'</div>'+targetNote+estimate.warnings.map(w=>'<p class="notice">'+html(w)+'</p>').join('')+
+  metric('Monthly leave provision ('+estimate.leaveDays+' days/year)',estimate.leave)+metric('Annual leave provision',estimate.leaveAnnual)+metric('Final monthly fixed CTC',estimate.fixedCtc)+metric('Final yearly fixed CTC',estimate.annual)+'</div>'+targetNote+estimate.warnings.map(w=>'<p class="notice">'+html(w)+'</p>').join('')+
   '<div class="calc-columns"><article><h3>Fixed salary breakup</h3>'+salaryBreakdown(estimate.fixed,gross)+'</article>'+
   '<article>'+takeHomeBreakdown(estimate,monthlyDefaults(activeMonth),state.config)+'<small>Full month, before overtime, incentives, TDS or other adjustments.</small></article></div>'+
   '<div class="calc-columns"><article>'+ctcBreakdown(estimate)+'</article><article>'+bonusComparison(estimate)+'</article></div>';
