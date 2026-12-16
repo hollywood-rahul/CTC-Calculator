@@ -11,8 +11,11 @@ const defaultConfig={rates:hraOnlyRates(standardHraRate),hraSplitVersion:2,bonus
 const employeeDefaults={id:'',code:'',name:'',store:'',role:'',basic:0,pf:'Capped',esi:'Covered',pt:true,lwf:true,gratuity:true,bonus:true,agencyFee:0,relief:0,kind:'Employee'};
 const legacyGrossBonus='Company budget · one month of gross';
 const companyGrossBonus='Company budget · wages after HRA exclusion';
-const bonusChoices=[companyGrossBonus,'Pending review','Use configured rate','Enter annual provision','Not applicable'];
-function bonusSelection(e){return e.bonusMode===legacyGrossBonus?companyGrossBonus:e.bonusMode??(e.bonus?'Use configured rate':'Not applicable')}
+const basicBudgetBonus='Company budget · one month of Basic Pay';
+const grossBudgetBonus='Company budget · one month of Gross Salary';
+const budgetModes=[companyGrossBonus,basicBudgetBonus,grossBudgetBonus];
+const bonusChoices=[companyGrossBonus,basicBudgetBonus,grossBudgetBonus,'Pending review','Use configured rate','Enter annual provision','Not applicable'];
+function bonusSelection(e){return e.bonusMode===legacyGrossBonus?grossBudgetBonus:e.bonusMode??(e.bonus?'Use configured rate':'Not applicable')}
 function readBonusChoice(form){
  const mode=form.elements.bonusMode?.value;
  if(!mode)return {bonus:form.elements.bonus?.checked??employeeDefaults.bonus};
@@ -131,14 +134,15 @@ function calculate(e,p,c,m,fixed=fixedSalary(e,c)){
  const bonusMode=bonusSelection(e);
  const confirmedAnnualBonus=bonusMode==='Enter annual provision'?e.bonusAnnual:null;
  const annualBonus=p.bonusOverride??confirmedAnnualBonus;
- const bonusBudgetBase=c.bonusBudgetUsesWages?regularWage:grossFixed;
+ const bonusBudgetBase=bonusMode===basicBudgetBonus?fixed[0]:bonusMode===grossBudgetBonus?grossFixed:c.bonusBudgetUsesWages?regularWage:grossFixed;
+ const bonusBudgetLabel=bonusMode===basicBudgetBonus?'Basic Pay':bonusMode===grossBudgetBonus||!c.bonusBudgetUsesWages?'Gross Salary':'modelled wages after HRA exclusion and any add-back';
  const bonusWage=Math.min(regularWage,Math.max(applicableMin,c.bonusFloor));
  const rateBonus=bonusWage*c.bonusRate/100;
- const fixedBonus=confirmedAnnualBonus!=null?confirmedAnnualBonus/12:bonusMode===companyGrossBonus?bonusBudgetBase/12:bonusMode==='Use configured rate'&&regularWage<=c.bonusLimit?Math.max(100/12,rateBonus):0;
+ const fixedBonus=confirmedAnnualBonus!=null?confirmedAnnualBonus/12:budgetModes.includes(bonusMode)?bonusBudgetBase/12:bonusMode==='Use configured rate'&&regularWage<=c.bonusLimit?Math.max(100/12,rateBonus):0;
  const bonus=p.bonusOverride==null?fixedBonus:p.bonusOverride/12;
  const fixedBonusOverride=c.separateMonthlyBonusOverride?confirmedAnnualBonus:annualBonus;
  const bonusBasis=fixedBonusOverride!=null?cash(fixedBonusOverride)+' ÷ 12':
-  bonusMode===companyGrossBonus?cash(bonusBudgetBase)+' × 8⅓% per month':
+  budgetModes.includes(bonusMode)?cash(bonusBudgetBase)+' × 8⅓% per month':
   bonusMode==='Pending review'||bonusMode==='Enter annual provision'?'Pending review · excluded from CTC estimate':
   bonusMode==='Not applicable'?'Marked not applicable':
   regularWage>c.bonusLimit?'Above configured eligibility benchmark':
@@ -158,7 +162,7 @@ function calculate(e,p,c,m,fixed=fixedSalary(e,c)){
   ['EDLI',cash(Math.min(regularPf,c.pfCap))+' × '+c.edli+'%',rnd(Math.min(regularPf,c.pfCap)*c.edli/100,0)],
   ['PF administration',cash(regularPf)+' × '+c.pfAdmin+'%',rnd(regularPf*c.pfAdmin/100)],
   ['Employer ESI',covered?cash(regularWage)+' × '+c.esiEmployer+'%':'Coverage excluded',regularEsi],
-  [bonusMode===companyGrossBonus&&fixedBonusOverride==null?'Company bonus budget':'Bonus provision',bonusBasis,c.separateMonthlyBonusOverride?fixedBonus:bonus],
+  [budgetModes.includes(bonusMode)&&fixedBonusOverride==null?'Company bonus budget':'Bonus provision',bonusBasis,c.separateMonthlyBonusOverride?fixedBonus:bonus],
   ['Employer welfare fund',e.lwf?cash(c.lwfEmployer)+' × 2 ÷ 12':'Fund disabled',erLwf],
   ['Gratuity provision (estimated)',e.gratuity?'Estimated gratuity on '+cash(regularWage)+' fixed wages after HRA exclusion and any add-back'+' × '+c.gratuityDays+' ÷ '+c.gratuityDivisor+' ÷ 12':'Provision disabled',e.gratuity?regularWage*c.gratuityDays/c.gratuityDivisor/12:0]
  ];
@@ -166,7 +170,7 @@ function calculate(e,p,c,m,fixed=fixedSalary(e,c)){
  const agency=rnd(gross*e.agencyFee/100);
  const feeGst=rnd(e.agencyFee>0?(gross+erPf+edli+admin+erEsi+(lwf?c.lwfEmployer:0)+p.reimburse+bonus+gratuity-p.bonusCash+agency)*c.gst/100*(1-c.gstRecovery/100):0);
  const company=rnd(ctc+agency+feeGst+e.relief+p.reimburse+p.oneOff);
- return {leave,leaveAnnual,leaveDays,bonusMode,annualBonus,bonusBudgetBase,bonusWage,bonusCeiling:Math.max(applicableMin,c.bonusFloor),bonusEligible:regularWage<=c.bonusLimit,fixed,grossFixed,grossEarned,fixedIncluded,exclusionThreshold:c.excludedShare,regularWage,statutoryWage,gross,incentive,ot,pf,pfWage:pfBase(statutoryWage),erPf,edli,admin,esi,erEsi,pt,lwf,take,ctc,ctcParts,fixedCtc:rnd(fixedCtc),annual:rnd(fixedCtc*12),company,bonus,gratuity,erCosts,agency,feeGst,cash:rnd(take+p.reimburse),warnings:[annualBonus==null&&['Pending review','Enter annual provision'].includes(bonusMode)?'Bonus provision is pending review. Confirm before finalising payroll.':'',zoneAWages.slice(1).some(rate=>rate.option===e.wageStructure)?'Zone A reference rate selected. Verify the wage schedule for this employee’s role.':'',datedWageFloorExpired(e,m,c)?'This wage preset is outside its effective period. Set the rates for this payroll month.':'',grossFixed-fixed[2]<applicableMin?'Check the entered minimum wage against fixed wages excluding HRA.':'',pf+esi+pt+lwf+p.tds+p.deductions>statutoryWage/2?'Review deductions against the modeled wage limit.':'',take<0?'Take-home is negative. Review payroll inputs.':''].filter(Boolean)};
+ return {leave,leaveAnnual,leaveDays,bonusMode,annualBonus,bonusBudgetBase,bonusBudgetLabel,bonusWage,bonusCeiling:Math.max(applicableMin,c.bonusFloor),bonusEligible:regularWage<=c.bonusLimit,fixed,grossFixed,grossEarned,fixedIncluded,exclusionThreshold:c.excludedShare,regularWage,statutoryWage,gross,incentive,ot,pf,pfWage:pfBase(statutoryWage),erPf,edli,admin,esi,erEsi,pt,lwf,take,ctc,ctcParts,fixedCtc:rnd(fixedCtc),annual:rnd(fixedCtc*12),company,bonus,gratuity,erCosts,agency,feeGst,cash:rnd(take+p.reimburse),warnings:[annualBonus==null&&['Pending review','Enter annual provision'].includes(bonusMode)?'Bonus provision is pending review. Confirm before finalising payroll.':'',zoneAWages.slice(1).some(rate=>rate.option===e.wageStructure)?'Zone A reference rate selected. Verify the wage schedule for this employee’s role.':'',datedWageFloorExpired(e,m,c)?'This wage preset is outside its effective period. Set the rates for this payroll month.':'',grossFixed-fixed[2]<applicableMin?'Check the entered minimum wage against fixed wages excluding HRA.':'',pf+esi+pt+lwf+p.tds+p.deductions>statutoryWage/2?'Review deductions against the modeled wage limit.':'',take<0?'Take-home is negative. Review payroll inputs.':''].filter(Boolean)};
 }
 function seed(){
  const month='2027-01';
@@ -293,7 +297,7 @@ function employeeView(){
   button('printSalary','Print A4')+button('salaryExcel','Download Excel')+'<button type="submit" form="employeeForm" class="primary">Save employee</button></div></div>'+
   '<form id="employeeForm" class="employee-inputs"><article><h2 class="form-heading">Employee details</h2><div class="grid">'+details+'</div></article>'+
   '<article><h2 class="form-heading">Salary input</h2><div class="grid">'+salary+structure+field('leaveDays','Annual leave days (gross pay basis)',e.leaveDays??14,{min:0,max:365,step:1})+'</div>'+zoneAWageTable()+'<small>For a wage-floor structure, enter gross, take-home or CTC. Basic Pay starts at the selected wage floor and rises to the modelled 50% wage floor where needed. The rest becomes HRA. Whole-rupee rounding keeps the fixed-pay PF estimate from increasing.</small></article>'+
-  '<article><h2 class="form-heading">Bonus budget and payout</h2><div class="grid">'+bonus+'</div><small>The company budget uses one month of modelled wages after HRA exclusion and any add-back. Choose Enter annual provision to use a confirmed amount in CTC.</small></article>'+
+  '<article><h2 class="form-heading">Bonus budget and payout</h2><div class="grid">'+bonus+'</div><small>Choose one month of Basic Pay, Gross Salary or modelled wages as the annual company bonus budget. Choose Enter annual provision to use a confirmed amount in CTC.</small></article>'+
   '<details><summary>Payroll coverage and optional costs</summary><div class="grid">'+coverage+'</div><div class="grid">'+benefits+'</div><div id="pfComparison"></div></details></form>'+
   '<div id="employeePreview" class="employee-calculations"></div></div>';
  if(calculator){const form=document.querySelector('#employeeForm');const details=form.querySelector('article');details.style.display='none';details.querySelectorAll('input').forEach(input=>input.required=false);form.querySelector('details').open=true;document.querySelector('button[form=employeeForm]').style.display='none';form.classList.add('calculator-inputs');}
@@ -303,7 +307,7 @@ function bonusComparison(x){
  const minimum=x.bonusMode==='Not applicable'?'Marked not applicable':!x.bonusEligible?'Above configured eligibility threshold':
   cash(rnd(Math.max(100,x.bonusWage)))+'<br><small>'+cash(x.bonusWage)+' × 12 × 8⅓%</small>';
  return '<section><h3>Bonus budget and statutory check</h3><div class="table"><table class="bonus-compare"><thead><tr><th>Basis</th><th class="num">Annual amount</th></tr></thead><tbody>'+
-  '<tr><td>Company budget · 12 equal salary months<br><small>'+cash(x.bonusBudgetBase/12)+' per month at 8⅓% of modelled wages after HRA exclusion and any add-back</small></td><td class="num">'+cash(x.bonusBudgetBase)+'</td></tr>'+
+  '<tr><td>Company budget · 12 equal salary months<br><small>'+cash(x.bonusBudgetBase/12)+' per month at 8⅓% of '+x.bonusBudgetLabel+'</small></td><td class="num">'+cash(x.bonusBudgetBase)+'</td></tr>'+
   '<tr><td>Estimated statutory minimum · full-year model<br><small>HRA excluded initially. Modelled wages after any add-back '+cash(x.regularWage)+' · configured monthly calculation ceiling '+cash(x.bonusCeiling)+'</small></td><td class="num">'+minimum+'</td></tr>'+
   '</tbody></table></div><p class="muted">Verify the modelled add-back, statutory limits and actual eligible wages earned before final payout. The selected provision is shown in CTC.</p></section>';
 }
