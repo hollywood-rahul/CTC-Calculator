@@ -147,14 +147,17 @@ function standardSalary(e,c){
  const hra=e.hraApplicable===false?0:Math.max(0,gross-basicFloor-conveyance);
  return [gross-hra-conveyance,0,hra,0,0,conveyance,0,0];
 }
+function hraOnlyBonusReserve(e,c){
+ const gross=e.gross,floor=employeeWageFloor(e,c)||c.minWage;
+ return Math.max(gross/12,Math.min(gross,Math.max(floor,c.bonusFloor))*0.20,bonusSelection(e)==='Enter annual provision'?(e.bonusAnnual||0)/12:0);
+}
 function hraOnlySalary(e,c){
  const gross=e.gross,floor=employeeWageFloor(e,c)||c.minWage;
  if(e.hraApplicable===false)return [gross,0,0,0,0,0,0,0];
  // Use a prudent bonus reserve for the 50% remuneration test (not a new cash allowance).
  // Never reduce the Basic wage target because of a requested PF exclusion.
  const coverage={...e,pf:e.pf==='Full'?'Full':'Capped'};
- const bonusReserve=Math.max(gross/12,Math.min(gross,Math.max(floor,c.bonusFloor))*0.20,
-  bonusSelection(e)==='Enter annual provision'?(e.bonusAnnual||0)/12:0);
+ const bonusReserve=hraOnlyBonusReserve(e,c);
  const basic=Math.min(gross,Math.max(Math.ceil(floor),Math.ceil(modelledWageFloor(gross+bonusReserve,coverage,c))));
  return [basic,0,gross-basic,0,0,0,0,0];
 }
@@ -452,9 +455,9 @@ function employeeView(){
   field('gross','<span id="salaryAmountLabel">Monthly gross (₹)</span>',e.id?Math.round(fixedGross(e,state.config)):calculator?25000:'',{min:1,max:100000000,step:1,cls:'basic'});
  const selectedStructure=e.wageStructure===legacyZoneA?zoneAWages[0].option:e.wageStructure??percentageSplit;
  const availableStructures=selectedStructure===retiredZoneB?[...wageStructures,retiredZoneB]:wageStructures;
- const structure=select('wageStructure','Basic Pay structure',availableStructures,selectedStructure,option=>
-  option===percentageSplit?'Automatic percentage split':Object.hasOwn(wbWageFloors,option)?option.replace(' · Jul–Dec 2026','')+' · '+whole.format(employeeWageFloor({wageStructure:option},state.config))+'/month':option)+
-  field('customFloor','Verified monthly rate (₹)',e.customFloor,{min:1,max:100000000,step:1,required:false});
+ const structure=select('wageStructure','Minimum Basic Pay rate',availableStructures,selectedStructure,option=>
+  option===percentageSplit?'Automatic wage-tested Basic':Object.hasOwn(wbWageFloors,option)?option.replace(' · Jul–Dec 2026','')+' · '+whole.format(employeeWageFloor({wageStructure:option},state.config))+'/month':option)+
+  field('customFloor','Verified minimum monthly rate (₹)',e.customFloor,{min:1,max:100000000,step:1,required:false});
  const a=allowanceAmounts(e,state.config),rates=state.config.allowancePercentages;
  const allowanceField=k=>{
   const manual=a[k]!==null;
@@ -474,7 +477,7 @@ function employeeView(){
   check('hraApplicable','Genuine HRA is part of the salary',e.hraApplicable!==false)+
   '<div id="oldConveyanceChoice"'+(hraOnly?' hidden':'')+'>'+check('standardConveyance','Genuine conveyance allowance (5% of gross)',a.conveyanceVerified)+'</div>'+
   '<div class="grid"><label>HRA (balance)<input id="standardHra" readonly type="number"></label><label id="oldConveyanceAmount"'+(hraOnly?' hidden':'')+'>Qualifying conveyance<input id="standardConveyanceAmount" readonly type="number"></label></div>'+
-  '<small id="hraPolicyNote">'+(hraOnly?'Basic respects the selected wage floor and modelled wage test. Use HRA only when genuine.':'Existing structure: Basic at least 60% or the applicable floor, plus qualifying allowances.')+'</small>'+
+  '<small id="hraPolicyNote">'+(hraOnly?'Basic is the higher of the verified minimum and the conservative wage-test target. HRA must be genuine.':'Existing structure: Basic at least 60% or the applicable floor, plus qualifying allowances.')+'</small>'+
   (e.id?'<p><small>Changing an existing salary structure requires agreed prospective terms. Saved monthly records are not changed.</small></p>':'')+
   '</div><div id="legacyAllowances"'+(standard?' hidden':'')+'>'+legacyAllowanceInput+
   '<small>Existing fixed amounts are retained. Wage-bearing allowances still count for PF.</small></div>';
@@ -502,7 +505,7 @@ function employeeView(){
   '<article class="input-card"><h2 class="form-heading">Salary &amp; leave</h2><div class="grid salary-controls">'+salary+structure+
   '<div class="input-pair">'+field('calcMonth','Payroll month',activeMonth,{type:'month'})+
   field('leaveDays','Annual leave days',e.leaveDays??14,{min:0,max:365,step:1})+'</div></div>'+
-  '<small>Leave uses gross pay ÷ 26 × leave days.</small>'+zoneAWageTable()+'</article>'+
+  '<small id="basicWageNote"></small><small>Leave uses gross pay ÷ 26 × leave days.</small>'+zoneAWageTable()+'</article>'+
   '<article class="input-card"><h2 class="form-heading">Salary structure</h2><div class="allowances-controls">'+allowanceInput+'</div>'+
   '</article>'+
   '<article class="input-card agency-card"><h2 class="form-heading">Agency cost <small>Optional</small></h2><div class="grid salary-controls">'+agencyInput+'</div><details><summary>Other company costs</summary>'+field('relief','Backup staffing (₹/month)',e.relief,{required:false})+'</details><small>Agency fees are separate from employee CTC. Choose what to include when generating a report.</small></article>'+
@@ -536,7 +539,7 @@ function employeePreview(){
  const standard=hraOnly||f.elements.salaryPolicy?.value==='standard';
  for(const id of ['#oldConveyanceChoice','#oldConveyanceAmount']){const el=document.querySelector(id);if(el)el.hidden=hraOnly;}
  const pfProof=document.querySelector('#pfProof');if(pfProof)pfProof.hidden=!hraOnly||f.elements.pf.value!=='Excluded';
- const policyNote=document.querySelector('#hraPolicyNote');if(policyNote)policyNote.textContent=hraOnly?'Basic respects the selected wage floor and modelled wage test. Use HRA only when genuine.':'Existing structure: Basic at least 60% or the applicable floor, plus qualifying allowances.';
+ const policyNote=document.querySelector('#hraPolicyNote');if(policyNote)policyNote.textContent=hraOnly?'Basic is the higher of the verified minimum and the conservative wage-test target. HRA must be genuine.':'Existing structure: Basic at least 60% or the applicable floor, plus qualifying allowances.';
  const legacyPanel=document.querySelector('#legacyAllowances'),standardPanel=document.querySelector('#standardAllowances'),legacyConveyance=document.querySelector('#legacyConveyance');
  if(legacyPanel)legacyPanel.hidden=standard;
  if(standardPanel)standardPanel.hidden=!standard;
@@ -559,7 +562,10 @@ function employeePreview(){
  if(agencyBasis){for(const [mode,key,id] of [['Percentage','agencyFee','#agencyFeeValue'],['Fixed','agencyFixed','#agencyFixedValue']]){const el=f.elements[key],wrapper=document.querySelector(id);if(el){el.disabled=agencyBasis!==mode;el.required=agencyBasis===mode;}if(wrapper)wrapper.hidden=agencyBasis!==mode;}}
  const issue=salaryStructureIssue(f),gross=resolveSalaryGross(f);
  const profile=employeePayProfile(f,gross||0);
- const previewFixed=gross?fixedSalary(profile,hraOnly?pfRulesForMonth(state.config,activeMonth):state.config):null;
+ const previewConfig=hraOnly?pfRulesForMonth(state.config,activeMonth):state.config;
+ const previewFixed=gross?fixedSalary(profile,previewConfig):null;
+ const basicWageNote=document.querySelector('#basicWageNote');
+ if(basicWageNote){const floor=employeeWageFloor(profile,previewConfig)||previewConfig.minWage;basicWageNote.textContent=previewFixed&&hraOnly&&profile.hraApplicable!==false?('Minimum '+whole.format(floor)+' · Modelled Basic '+whole.format(previewFixed[0])+'. '+(previewFixed[0]>floor?'Includes employer PF and a conservative bonus reserve of '+whole.format(hraOnlyBonusReserve(profile,previewConfig))+' for the wage test; the minimum is not a fixed Basic.':'The minimum rate already meets the modelled wage test.')):previewFixed&&hraOnly?'No genuine HRA selected; Basic equals gross.':'Selected rates are minimum wage benchmarks.';}
  const indices={hra:2,conveyance:5,meal:6,responsibility:4};
  if(standard&&previewFixed){
   const hra=document.querySelector('#standardHra'),conv=document.querySelector('#standardConveyanceAmount');
