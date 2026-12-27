@@ -276,13 +276,13 @@ function calculate(e,p,c,m,fixed){
   ['Employer ESI',covered?cash(regularWage)+' × '+c.esiEmployer+'%':'Coverage excluded',regularEsi],
   [budgetModes.includes(bonusMode)&&fixedBonusOverride==null?'Company bonus budget':'Bonus provision',bonusBasis,c.separateMonthlyBonusOverride?fixedBonus:bonus],
   ['Employer welfare fund',e.lwf?cash(c.lwfEmployer)+' × 2 ÷ 12':'Fund disabled',erLwf],
-  ['Gratuity provision (estimated)',e.gratuity?'Estimated gratuity on '+cash(regularWage)+' fixed statutory wages after exclusions and any add-back'+' × '+c.gratuityDays+' ÷ '+c.gratuityDivisor+' ÷ 12':'Provision disabled',e.gratuity?regularWage*c.gratuityDays/c.gratuityDivisor/12:0]
+  [e.gratuity?'Gratuity provision (estimated)':'Gratuity provision (excluded)',e.gratuity?'Estimated gratuity on '+cash(regularWage)+' fixed statutory wages after exclusions and any add-back'+' × '+c.gratuityDays+' ÷ '+c.gratuityDivisor+' ÷ 12':'Excluded from CTC estimate; statutory entitlement unaffected',e.gratuity?regularWage*c.gratuityDays/c.gratuityDivisor/12:0]
  ];
  const fixedCtc=leave+total(ctcParts.map(([, , amount])=>amount));
  const agency=rnd(gross*e.agencyFee/100);
  const feeGst=rnd(e.agencyFee>0?(gross+erPf+edli+admin+erEsi+(lwf?c.lwfEmployer:0)+p.reimburse+bonus+gratuity-p.bonusCash+agency)*c.gst/100*(1-c.gstRecovery/100):0);
  const company=rnd(ctc+agency+feeGst+e.relief+p.reimburse+p.oneOff);
- return {pfExclusionRejected,esiExclusionRejected,esiOverrideRejected,pfCap:c.pfCap,guarded,pfStatus:e.pf==='Excluded'?'Verified exclusion (subject to evidence)':e.pf==='Full'?'Full eligible wages':'Capped at '+whole.format(c.pfCap),leave,leaveAnnual,leaveDays,modern,verifiedConveyance,excludedFixed,covered,esiStatus,esiCap:c.esiCap,esiWage:ew,esiDays,esiDailyExempt:c.esiDailyExempt,esiDailyExempted:covered&&esiDays>0&&ew<=c.esiDailyExempt*esiDays,responsibilityEarned:earned[4],bonusMode,annualBonus,bonusBudgetBase,bonusBudgetLabel,bonusWage,bonusCeiling:Math.max(applicableMin,c.bonusFloor),bonusEligible:regularWage<=c.bonusLimit,fixed,grossFixed,grossEarned,fixedIncluded,exclusionThreshold:c.excludedShare,regularWage,statutoryWage,gross,incentive,ot,pf,pfWage:pfBase(statutoryWage),erPf,edli,admin,esi,erEsi,pt,lwf,take,ctc,ctcParts,fixedCtc:rnd(fixedCtc),annual:rnd(fixedCtc*12),company,bonus,gratuity,erCosts,agency,feeGst,cash:rnd(take+p.reimburse),warnings:[esiOverrideRejected?'ESI override would reduce the modelled statutory wage; the modelled wage has been retained. Review with payroll compliance before changing it.':'',pfExclusionRejected?'PF exclusion not permitted on the supplied facts; capped statutory contribution has been calculated.':'',esiExclusionRejected?'ESI exclusion conflicts with eligibility or continuing coverage; statutory ESI has been calculated.':'',guarded&&m==='2026-09'?'PF wage ceiling changed on 17 September 2026; verify transitional payroll with EPFO.':'',annualBonus==null&&['Pending review','Enter annual provision'].includes(bonusMode)?'Bonus provision is pending review. Confirm before finalising payroll.':'',zoneAWages.slice(1).some(rate=>rate.option===e.wageStructure)?'Zone A reference rate selected. Verify the wage schedule for this employee’s role.':'',datedWageFloorExpired(e,m,c)?'This wage preset is outside its effective period. Set the rates for this payroll month.':'',fixedIncluded<applicableMin?'Check the entered minimum wage against included fixed wages.':'',c.auditVersion===12&&employeeWageFloor(e,c)>0&&fixed[0]<employeeWageFloor(e,c)?'Basic Pay is below the selected wage floor; adjust the employee profile.':'',c.auditVersion!==12&&modern&&fixed[5]>0&&!verifiedConveyance?'Conveyance is included in statutory wages until its exclusion is verified.':'',c.auditVersion===12&&bonusMode==='Not applicable'&&regularWage<=c.bonusLimit?'Bonus marked not applicable; confirm statutory eligibility before payroll.':'',modern&&e.esi==='Excluded'&&regularWage<=c.esiCap?'ESI manually excluded despite wages within the ceiling. Confirm lawful exclusion before payroll.':'',modern&&e.esi==='Covered'&&regularWage>c.esiCap&&!continued?'ESI retained above the entry ceiling. Confirm contribution-period continuation or other lawful coverage.':'',modern&&covered&&ew>0&&p.esiDays<=0?'Enter the correct ESI wage days to determine the daily-wage exemption.':'',modern&&p.responsibilityDays!=null&&p.responsibilityDays>p.paid?'Responsibility days cannot exceed paid days. Review before saving.':'',pf+esi+pt+lwf+p.tds+p.deductions>statutoryWage/2?'Review deductions against the modeled wage limit.':'',take<0?'Take-home is negative. Review payroll inputs.':''].filter(Boolean)};
+ return {gratuityIncluded:!!e.gratuity,pfExclusionRejected,esiExclusionRejected,esiOverrideRejected,pfCap:c.pfCap,guarded,pfStatus:e.pf==='Excluded'?'Verified exclusion (subject to evidence)':e.pf==='Full'?'Full eligible wages':'Capped at '+whole.format(c.pfCap),leave,leaveAnnual,leaveDays,modern,verifiedConveyance,excludedFixed,covered,esiStatus,esiCap:c.esiCap,esiWage:ew,esiDays,esiDailyExempt:c.esiDailyExempt,esiDailyExempted:covered&&esiDays>0&&ew<=c.esiDailyExempt*esiDays,responsibilityEarned:earned[4],bonusMode,annualBonus,bonusBudgetBase,bonusBudgetLabel,bonusWage,bonusCeiling:Math.max(applicableMin,c.bonusFloor),bonusEligible:regularWage<=c.bonusLimit,fixed,grossFixed,grossEarned,fixedIncluded,exclusionThreshold:c.excludedShare,regularWage,statutoryWage,gross,incentive,ot,pf,pfWage:pfBase(statutoryWage),erPf,edli,admin,esi,erEsi,pt,lwf,take,ctc,ctcParts,fixedCtc:rnd(fixedCtc),annual:rnd(fixedCtc*12),company,bonus,gratuity,erCosts,agency,feeGst,cash:rnd(take+p.reimburse),warnings:[esiOverrideRejected?'ESI override would reduce the modelled statutory wage; the modelled wage has been retained. Review with payroll compliance before changing it.':'',pfExclusionRejected?'PF exclusion not permitted on the supplied facts; capped statutory contribution has been calculated.':'',esiExclusionRejected?'ESI exclusion conflicts with eligibility or continuing coverage; statutory ESI has been calculated.':'',guarded&&m==='2026-09'?'PF wage ceiling changed on 17 September 2026; verify transitional payroll with EPFO.':'',annualBonus==null&&['Pending review','Enter annual provision'].includes(bonusMode)?'Bonus provision is pending review. Confirm before finalising payroll.':'',zoneAWages.slice(1).some(rate=>rate.option===e.wageStructure)?'Zone A reference rate selected. Verify the wage schedule for this employee’s role.':'',datedWageFloorExpired(e,m,c)?'This wage preset is outside its effective period. Set the rates for this payroll month.':'',fixedIncluded<applicableMin?'Check the entered minimum wage against included fixed wages.':'',c.auditVersion===12&&employeeWageFloor(e,c)>0&&fixed[0]<employeeWageFloor(e,c)?'Basic Pay is below the selected wage floor; adjust the employee profile.':'',c.auditVersion!==12&&modern&&fixed[5]>0&&!verifiedConveyance?'Conveyance is included in statutory wages until its exclusion is verified.':'',c.auditVersion===12&&bonusMode==='Not applicable'&&regularWage<=c.bonusLimit?'Bonus marked not applicable; confirm statutory eligibility before payroll.':'',modern&&e.esi==='Excluded'&&regularWage<=c.esiCap?'ESI manually excluded despite wages within the ceiling. Confirm lawful exclusion before payroll.':'',modern&&e.esi==='Covered'&&regularWage>c.esiCap&&!continued?'ESI retained above the entry ceiling. Confirm contribution-period continuation or other lawful coverage.':'',modern&&covered&&ew>0&&p.esiDays<=0?'Enter the correct ESI wage days to determine the daily-wage exemption.':'',modern&&p.responsibilityDays!=null&&p.responsibilityDays>p.paid?'Responsibility days cannot exceed paid days. Review before saving.':'',pf+esi+pt+lwf+p.tds+p.deductions>statutoryWage/2?'Review deductions against the modeled wage limit.':'',take<0?'Take-home is negative. Review payroll inputs.':''].filter(Boolean)};
 }
 function seed(){
  const month=isoMonth();
@@ -345,7 +345,7 @@ function fixedCtcRows(x){
   ['Leave provision','Fixed monthly gross ÷ 26 × '+x.leaveDays+' days ÷ 12',x.leave,x.leaveAnnual],
   ['Total including leave before gratuity','Fixed CTC before gratuity + leave provision',subtotal+x.leave],
   x.ctcParts.at(-1),
-  [finalFixedCtc,'Total including leave plus gratuity provision',x.fixedCtc,x.annual]];
+  [finalFixedCtc,x.gratuityIncluded?'Total including leave plus gratuity provision':'Total including leave; gratuity provision excluded',x.fixedCtc,x.annual]];
 }
 function ctcBreakdown(x){
  const rows=fixedCtcRows(x);
@@ -467,7 +467,7 @@ function employeeView(){
   check('pfExclusionVerified','Verified: no prior/current PF membership, joining wages above applicable ceiling, and no later mandatory coverage',e.pfExclusionVerified===true)+
   '<small>Check UAN, Form 11 or current prescribed declaration, joining wage and coverage history. An existing member does not lose membership on a salary increase.</small></div>'+
   select('esi','ESI coverage',['Auto','Covered','Excluded'],e.esi,mode=>({Auto:'Automatic · statutory wage ceiling',Covered:'Confirmed covered / continuing',Excluded:'Verified excluded'})[mode]);
- const benefits=[['pt','Professional tax'],['lwf','Labour welfare fund'],['gratuity','Gratuity']].map(([k,l])=>check(k,l,e[k])).join('');
+ const benefits=[['pt','Professional tax'],['lwf','Labour welfare fund']].map(([k,l])=>check(k,l,e[k])).join('');
  const other='<div id="legacyConveyance"'+(standard?' hidden':'')+'>'+check('conveyanceVerified','Conveyance is verified for statutory wage exclusion',a.conveyanceVerified)+'</div>'+
   field('agencyFee','Agency fee (% of gross)',e.agencyFee,{max:100,required:false})+
   field('relief','Backup staffing (₹/month)',e.relief,{required:false});
@@ -476,16 +476,16 @@ function employeeView(){
  const title=calculator?(view==='ctc'?'CTC Calculator':'Salary Calculator'):e.id?'Edit employee':'Add employee';
  app.innerHTML='<div class="employee-screen"><div class="bar screen-heading"><div><h1>'+title+'</h1>'+
   (e.id?'<small>'+html(e.name)+' · '+html(e.code)+'</small>':'')+'</div><div class="actions">'+
-  (calculator?'':button('people','Back to employees'))+button('printSalary','Print')+button('salaryExcel','Excel')+
+  (calculator?'':button('people','Back to employees'))+button('salaryPdf','PDF','primary')+button('printSalary','Print')+button('salaryExcel','Excel')+
   (calculator?'':'<button type="submit" form="employeeForm" class="primary">Save employee</button>')+'</div></div>'+
-  '<div class="calculator-workspace"><form id="employeeForm" class="employee-inputs">'+hiddenEmployee+exp+
+  '<div class="calculator-workspace"><form id="employeeForm" class="employee-inputs">'+(calculator?'<details class="input-card export-identity"><summary>Employee details for PDF / Excel</summary><div class="grid employee-id">'+details+'</div></details>':exp)+
   '<article class="input-card"><h2 class="form-heading">Salary setup</h2><div class="grid salary-controls">'+salary+structure+
   '<div class="input-pair">'+field('calcMonth','Payroll month',activeMonth,{type:'month'})+
   field('leaveDays','Annual leave days',e.leaveDays??14,{min:0,max:365,step:1})+'</div></div>'+
   '<small>Leave uses gross pay ÷ 26 × leave days.</small>'+zoneAWageTable()+'</article>'+
   '<article class="input-card"><h2 class="form-heading">Allowances <small>₹ / month</small></h2><div class="allowances-controls">'+allowanceInput+'</div>'+
   '</article>'+
-  '<article class="input-card"><h2 class="form-heading">Bonus &amp; coverage</h2><div class="grid salary-controls">'+bonus+mandatoryCoverage+'</div>'+
+  '<article class="input-card"><h2 class="form-heading">Bonus &amp; coverage</h2><div class="grid salary-controls">'+bonus+mandatoryCoverage+'</div><div class="gratuity-choice">'+check('gratuity','Include gratuity provision in final CTC',e.gratuity)+'<small>Costing option only; statutory entitlement is unchanged.</small></div>'+
   '<details id="coverageOptions"><summary>Other payroll options</summary><div class="grid">'+other+'</div><div class="check-list">'+benefits+'</div>'+
   '<small>Use a verified exclusion or continuation setting. Responsibility days can be adjusted in monthly payroll.</small></details></article>'+
   '</form><div class="results-column"><div id="employeePreview" class="employee-calculations" aria-live="polite"></div><div id="pfComparison" class="comparison-panel"></div></div></div></div>';
@@ -765,7 +765,7 @@ function payrollView(reset=true){
  '<details><summary>Other earnings, deductions and overrides</summary><div class="grid">'+
  [['esiDays','Actual ESI wage days (review for part-month pay)'],['other','Other cash earnings (₹)'],['bonusCash','Statutory bonus paid (₹)'],['tds','Salary TDS (₹)'],['deductions','Other lawful deductions (₹)'],['reimburse','Expense reimbursements (₹)'],['oneOff','One-time company cost (₹)'],['esiOverride','Verified ESI wage override (₹)'],['bonusOverride','Verified annual bonus provision (₹)']].filter(([k])=>e.esi!=='Excluded'||e.salaryPolicy==='hra-only'||!['esiDays','esiOverride'].includes(k)).map(([k,l])=>field(k,l,p[k],{required:false,max:k==='esiDays'?days(activeMonth):''})).join('')+
  '</div>'+(c.allowanceSplitVersion===3&&(e.esi!=='Excluded'||e.salaryPolicy==='hra-only')?check('esiContinue','Confirm ESI coverage continues for this contribution period',p.esiContinue):'')+'<small>Blank overrides use the payroll estimate. Confirm ESI contribution-period coverage and any incentive exclusions before filing.</small></details><details><summary>Salary and settings used for this month</summary><p>Fixed monthly gross recorded <strong>'+cash(fixedGross(e,c))+'</strong></p><p class="muted">A saved record uses the profile and settings captured when it was created.</p>'+(historicalOnly?'':button('refreshRates','Use current profile and settings','',e.id))+'</details>'+
- '<p>'+check('reviewed','Payroll inputs and coverage reviewed',p.reviewed)+'</p><div class="actions no-print"><button class="primary">Save payroll record</button>'+button('print','Print A4')+'</div></form></article><article id="payPreview"></article></div>';
+ '<p>'+check('reviewed','Payroll inputs and coverage reviewed',p.reviewed)+'</p><div class="actions no-print"><button class="primary">Save payroll record</button>'+button('payrollPdf','PDF','primary')+button('print','Print A4')+'</div></form></article><article id="payPreview"></article></div>';
  payrollPreview();
 }
 function readPay(){const f=document.querySelector('#payForm');const inputs={};for(const k of monthKeys){const value=f.elements[k]?.value;inputs[k]=k.endsWith('Override')?(value?Number(value):null):Number(value||0);}inputs.awards=incentiveNames.map((_,i)=>Number(f.elements['award'+i]?.value||0));inputs.reviewed=f.elements.reviewed.checked;
@@ -903,7 +903,7 @@ function excelArchive(files){
 function salaryExcel(e,x){
  const rows=[
   ['Hollywood Laundry · Salary and CTC estimate'],
-  ['Employee',e.name||''],['Code',e.code||''],[],
+  ['Employee',e.name||''],['Code',e.code||''],['Gratuity in CTC',x.gratuityIncluded?'Included':'Excluded from estimate'],[],
   ['Salary component','Basis','Monthly (INR)','Yearly (INR)'],
   ...['Basic Pay',...allowances].flatMap((name,i)=>x.fixed[i]?[ [name,'',x.fixed[i],rnd(x.fixed[i]*12)] ]:[]),
   ['Gross salary','',x.grossFixed,rnd(x.grossFixed*12)],
@@ -961,13 +961,17 @@ function salaryExcel(e,x){
   'xl/worksheets/sheet1.xml':'<worksheet xmlns="'+ns+'"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0"/></sheetViews><cols><col min="1" max="1" width="32" customWidth="1"/><col min="2" max="2" width="53" customWidth="1"/><col min="3" max="4" width="17" customWidth="1"/></cols><sheetData>'+sheetRows+'</sheetData><mergeCells count="'+merges.length+'">'+merges.map(ref=>'<mergeCell ref="'+ref+'"/>').join('')+'</mergeCells><printOptions horizontalCentered="1"/><pageMargins left="0.3" right="0.3" top="0.35" bottom="0.35" header="0.15" footer="0.15"/><pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="1"/></worksheet>'
  });
 }
+function reportFilename(e,m,kind='Salary and CTC'){
+ const clean=v=>String(v||'').normalize('NFC').replace(/[\x00-\x1f<>:"/\\|?*]+/g,' ').replace(/\s+/g,' ').trim().replace(/^[. ]+|[. ]+$/g,'').slice(0,100);
+ return [clean(e?.name)||'Employee',clean(e?.code),kind,m].filter(Boolean).join(' - ');
+}
 function downloadSalaryExcel(){
  const form=document.querySelector('#employeeForm');
  const gross=resolveSalaryGross(form);
  if(!gross){say('Enter a salary amount before downloading Excel.');return;}
  const employee={...employeePayProfile(form,gross),name:form.elements.name.value,code:form.elements.code.value};
  const estimate=calculate(employee,estimateInputs(employee,state.config,activeMonth),state.config,activeMonth);
- download('Hollywood_Salary_and_CTC.xlsx',salaryExcel(employee,estimate));
+ download(reportFilename(employee,activeMonth)+'.xlsx',salaryExcel(employee,estimate));
 }
 function csvCell(v){let s=String(v??'');if(typeof v==='string'&&(/^[\s\uFEFF]*[=+@-]/.test(s)||/^[\t\r\n]/.test(s)))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'}
 function exportCsv(){
@@ -977,14 +981,160 @@ function exportCsv(){
  for(const r of rows){const e=r.employee,p=r.inputs,x=calculate(e,p,r.config,r.month);csv.push([r.month,e.code,e.name,e.store,p.reviewed&&!x.warnings.length?'Reviewed':'Draft',...x.fixed,x.grossFixed,p.paid,x.grossEarned,x.responsibilityEarned,x.incentive,p.ot,x.ot,x.gross,x.pf,x.esiStatus,rnd(x.regularWage),x.esiWage,x.esi,x.erEsi,x.pt,x.lwf,p.tds,p.deductions,x.take,p.reimburse,x.cash,x.fixedCtc,x.annual,x.ctc,x.company])}
  download('Hollywood_Payroll_'+activeMonth+'.csv',new Blob(['\uFEFF',csv.map(r=>r.map(csvCell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
 }
-function employeePrintReport(e,p,c,m,title,description){
- const x=calculate(e,p,c,m);
- const identity=[e.name||'Unnamed employee',e.code,e.store].filter(Boolean).map(html).join(' · ');
- return printHeading(title,identity+'<br>'+html(monthText(m))+' · '+html(description))+
- '<div class="print-columns"><div><h3>Fixed salary breakup</h3>'+salaryBreakdown(x.fixed,x.grossFixed,cash)+'</div>'+
- takeHomeBreakdown(x,p,c)+'</div>'+ctcBreakdown(x)+(title==='Salary and CTC estimate'?bonusComparison(x):'')+
- (title==='Employee payroll report'?'<p><strong>Company cost this month</strong> '+cash(x.company)+'</p>':'');
+// Shared one-page report data. It never changes the underlying payroll calculation.
+const reportMoney=new Intl.NumberFormat('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+function employeeReportModel(e,p,c,m,title,description){
+ const x=calculate(e,p,c,m),payroll=title==='Employee payroll report';
+ const labels=['Basic Pay',...allowances];
+ const salary=x.fixed.flatMap((v,i)=>i===0||v!==0?[[labels[i],reportMoney.format(v),(x.grossFixed?v/x.grossFixed*100:0).toFixed(1)+'%']]:[]);
+ salary.push(['Fixed gross',reportMoney.format(x.grossFixed),'100%']);
+ const pay=[];
+ if(payroll&&x.grossEarned!==x.grossFixed)pay.push(['Earned fixed salary',reportMoney.format(x.grossEarned)]);
+ for(const [label,v] of [['Incentives',x.incentive],['Overtime',x.ot],['Other earnings',p.other],['Bonus paid',p.bonusCash]])if(v)pay.push([label,reportMoney.format(v)]);
+ pay.push(['Gross cash earnings',reportMoney.format(x.gross)]);
+ for(const [label,v] of [['Employee PF',x.pf],['Employee ESI',x.esi],['Professional tax',x.pt],['Welfare fund',x.lwf],['TDS',p.tds],['Other deductions',p.deductions]])if(v)pay.push([label,reportMoney.format(v)]);
+ pay.push(['Total deductions',reportMoney.format(x.pf+x.esi+x.pt+x.lwf+p.tds+p.deductions)],['Net take-home',reportMoney.format(x.take)]);
+ if(p.reimburse)pay.push(['Reimbursements',reportMoney.format(p.reimburse)],['Cash payable',reportMoney.format(x.cash)]);
+ const ctc=fixedCtcRows(x).map(([label,basis,value,annual])=>{
+  if(label==='Fixed gross pay'||label===fixedCtcSubtotal||label==='Total including leave before gratuity'||label===finalFixedCtc)basis='—';
+  if(label.startsWith('Gratuity provision'))basis=x.gratuityIncluded?reportMoney.format(x.regularWage)+' × '+c.gratuityDays+' ÷ '+c.gratuityDivisor+' ÷ 12':'Not included';
+  if(label==='Leave provision')basis='Gross ÷ 26 × '+x.leaveDays+' days ÷ 12';
+  return [label,basis,reportMoney.format(value),reportMoney.format(annual??rnd(value*12))];
+ });
+ const annualBonus=x.ctcParts.find(row=>/bonus/i.test(row[0]));
+ const bonus=reportMoney.format(annualBonus?rnd(annualBonus[2]*12):0);
+ const minimum=x.bonusEligible?reportMoney.format(Math.max(100,x.bonusWage)):'Above configured limit';
+ const checks=[
+  ['PF wage / ESI coverage',reportMoney.format(x.pfWage)+' / '+x.esiStatus],
+  ['ESI contribution wage / entry ceiling',reportMoney.format(x.esiWage)+' / '+reportMoney.format(x.esiCap)],
+  ['Annual bonus budget / modelled minimum',bonus+' / '+minimum],
+  ...(payroll?[['Company cost this month',reportMoney.format(x.company)]]:[])
+ ];
+ const notes=['Annual CTC uses unrounded monthly provisions. Estimated benefits and statutory eligibility must be reviewed before payroll.'];
+ if(!x.gratuityIncluded)notes.push('Gratuity excluded from the CTC estimate only; statutory entitlement is unaffected.');
+ if(x.warnings.length)notes.push('Review required: '+x.warnings.length+' calculator warning'+(x.warnings.length===1?'':'s')+'. See the calculator or Excel export before finalising.');
+ return {title,description,month:monthText(m),name:e.name||'Unnamed employee',identity:[e.code,e.store,e.role].filter(Boolean).join(' · '),
+  metrics:[[payroll?'Fixed monthly gross':'Monthly gross',reportMoney.format(x.grossFixed)],['Net take-home',reportMoney.format(x.take)],['Monthly fixed CTC',reportMoney.format(x.fixedCtc)],['Annual fixed CTC',reportMoney.format(x.annual)]],salary,pay,ctc,checks,notes};
 }
+const reportTotal=label=>['Fixed gross','Total deductions','Net take-home','Cash payable',fixedCtcSubtotal,'Total including leave before gratuity',finalFixedCtc].includes(label);
+function employeePrintReport(e,p,c,m,title,description){
+ const d=employeeReportModel(e,p,c,m,title,description);
+ const table=(rows,headers,cls)=>'<table class="'+cls+'"><thead><tr>'+headers.map((v,i)=>'<th'+(i>0?' class="num"':'')+'>'+html(v)+'</th>').join('')+'</tr></thead><tbody>'+
+  rows.map(row=>'<tr class="'+(row[0]===finalFixedCtc?'report-final':reportTotal(row[0])?'report-total':'')+'">'+row.map((v,i)=>'<td'+(i>0&&(cls!=='report-ctc'||i>1)?' class="num"':'')+'>'+html(v)+'</td>').join('')+'</tr>').join('')+'</tbody></table>';
+ return '<div class="employee-one-page"><div class="report-header"><div class="report-brand">HOLLYWOOD LAUNDRY SERVICE</div><span>'+html(d.month)+'</span></div>'+
+ '<h1>'+html(d.title)+'</h1><div class="report-person"><strong>'+html(d.name)+'</strong><span>'+html(d.identity)+'</span><small>'+html(d.description)+' · All amounts in INR</small></div>'+
+ '<div class="report-metrics">'+d.metrics.map(([label,value])=>'<div><small>'+html(label)+'</small><strong>'+html(value)+'</strong></div>').join('')+'</div>'+
+ '<div class="report-columns"><section><h3>Fixed salary breakup</h3>'+table(d.salary,['Component','Monthly','%'],'report-salary')+'</section>'+
+ '<section><h3>Take-home pay</h3>'+table(d.pay,['Component','Monthly'],'report-pay')+'</section></div>'+
+ '<section><h3>Monthly &amp; annual CTC</h3>'+table(d.ctc,['Component','Calculation basis','Monthly','Annual'],'report-ctc')+'</section>'+
+ '<div class="report-checks">'+d.checks.map(([label,value])=>'<div><span>'+html(label)+'</span><strong>'+html(value)+'</strong></div>').join('')+'</div>'+
+ '<div class="report-notes">'+d.notes.map(v=>'<p>'+html(v)+'</p>').join('')+'</div></div>';
+}
+// A self-contained, one-page vector PDF. Standard fonts cover report labels;
+// non-Latin employee details are drawn as high-resolution text images on demand.
+function employeePdf(d){
+ const W=595.28,H=841.89,M=34,R=W-M,C=W-2*M;
+ const commands=[],images=[],measure=document.createElement('canvas').getContext('2d');
+ const green='#1c433f',ink='#20352f',muted='#53685f',light='#eaf0e9',line='#d8e2d9',gold='#e0c487';
+ const fmt=v=>Number(v.toFixed(3)).toString();
+ const rgb=h=>[1,3,5].map(i=>fmt(parseInt(h.slice(i,i+2),16)/255)).join(' ');
+ const normalized=s=>String(s).replace(/₹/g,'INR ').replace(/×/g,'x').replace(/÷/g,'/').replace(/[–—]/g,'-').replace(/·/g,' / ').replace(/⅓/g,' 1/3').replace(/[‘’]/g,"'").replace(/[“”]/g,'"').replace(/\s+/g,' ').trim();
+ function fontSpec(sz,face){return (face==='F2'?'bold ':face==='F3'?'bold ':'')+sz+'px '+(face==='F3'?'Georgia,serif':'Arial, "Noto Sans Bengali", "Noto Sans Devanagari", sans-serif')}
+ function width(s,sz,face){measure.font=fontSpec(sz,face);return measure.measureText(s).width;}
+ function rect(x,y,w,h,fill){commands.push(rgb(fill)+' rg '+fmt(x)+' '+fmt(H-y-h)+' '+fmt(w)+' '+fmt(h)+' re f');}
+ function rule(x,y,w,color=line){commands.push(rgb(color)+' RG .5 w '+fmt(x)+' '+fmt(H-y)+' m '+fmt(x+w)+' '+fmt(H-y)+' l S');}
+ function text(x,y,value,sz=9,face='F1',color=ink,align='left',max=Infinity,bg='#ffffff'){
+  let s=normalized(value);if(!s)return;
+  let w=width(s,sz,face);if(w>max){sz=Math.max(5.8,sz*max/w*.96);w=width(s,sz,face);}
+  let left=align==='right'?x-w:align==='center'?x-w/2:x;
+  if(/^[\x20-\x7e]*$/.test(s)){
+   const esc=s.replace(/([\\()])/g,'\\$1');
+   commands.push('BT /'+face+' '+fmt(sz)+' Tf '+rgb(color)+' rg 1 0 0 1 '+fmt(left)+' '+fmt(H-y)+' Tm ('+esc+') Tj ET');
+  }else{
+   const scale=4,canvas=document.createElement('canvas'),h=sz*1.65,ww=w+2;
+   canvas.width=Math.ceil(ww*scale);canvas.height=Math.ceil(h*scale);
+   const ctx=canvas.getContext('2d');ctx.scale(scale,scale);ctx.fillStyle=bg;ctx.fillRect(0,0,ww,h);ctx.font=fontSpec(sz,face);ctx.textBaseline='alphabetic';ctx.fillStyle=color;ctx.fillText(s,1,sz*1.15);
+   const bytes=Uint8Array.from(atob(canvas.toDataURL('image/jpeg',.96).split(',')[1]),c=>c.charCodeAt(0));
+   images.push({bytes,w:canvas.width,h:canvas.height});
+   commands.push('q '+fmt(ww)+' 0 0 '+fmt(h)+' '+fmt(left-1)+' '+fmt(H-y+sz*1.15-h)+' cm /I'+images.length+' Do Q');
+  }
+ }
+ function wrap(value,sz,face,max){
+  const words=normalized(value).split(' '),out=[];let row='';
+  for(const word of words){const candidate=(row+' '+word).trim();if(row&&width(candidate,sz,face)>max){out.push(row);row=word;}else row=candidate;}if(row)out.push(row);return out;
+ }
+ function sectionTitle(x,y,label){text(x,y,label,11,'F2',green);}
+ function smallTable(x,y,w,rows,headers,hasPercent=false){
+  rect(x,y,w,17,light);text(x+5,y+11,headers[0],8,'F2',green,'left',w*.43);
+  if(hasPercent){text(x+w-41,y+11,headers[1],8,'F2',green,'right',78);text(x+w-5,y+11,headers[2],8,'F2',green,'right',35);}
+  else text(x+w-5,y+11,headers[1],8,'F2',green,'right',85);
+  y+=17;
+  for(const row of rows){const bold=reportTotal(row[0]),f=bold?'F2':'F1';if(bold)rect(x,y,w,15,light);
+   text(x+5,y+10.5,row[0],8.6,f,ink,'left',hasPercent?w-122:w-91,bold?light:'#ffffff');
+   text(x+w-(hasPercent?41:5),y+10.5,row[1],8.6,f,ink,'right',82,bold?light:'#ffffff');
+   if(hasPercent)text(x+w-5,y+10.5,row[2],8.5,f,muted,'right',34,bold?light:'#ffffff');
+   rule(x,y+15,w);y+=15;
+  }return y;
+ }
+ // Brand and identity.
+ rect(M,30,4,20,gold);text(M+11,42,'HOLLYWOOD LAUNDRY SERVICE',10,'F2',green);
+ text(R,42,d.month,9,'F2',muted,'right',140);
+ rule(M,52,C,green);
+ text(M,78,d.title,23,'F3',green,'left',C);
+ text(M,100,d.name,14,'F2',ink,'left',C);
+ text(M,114,d.identity,9.2,'F1',muted,'left',C);
+ text(R,126,d.description+' / All amounts INR',8.3,'F1',muted,'right',C);
+ // Financial highlights.
+ const gap=5,cardW=(C-3*gap)/4;let y=135;
+ d.metrics.forEach(([label,value],i)=>{const x=M+i*(cardW+gap),bg=i===2?green:light,fg=i===2?'#ffffff':ink;
+  rect(x,y,cardW,44,bg);text(x+7,y+12,label,8,'F2',i===2?'#dcebe3':muted,'left',cardW-14,bg);
+  text(x+7,y+32,value,14,'F2',fg,'left',cardW-14,bg);});
+ y+=63;const colGap=13,colW=(C-colGap)/2;
+ sectionTitle(M,y,'Fixed salary breakup');sectionTitle(M+colW+colGap,y,'Take-home pay');y+=7;
+ const endLeft=smallTable(M,y,colW,d.salary,['Component','Monthly','%'],true);
+ const endRight=smallTable(M+colW+colGap,y,colW,d.pay,['Component','Monthly']);
+ y=Math.max(endLeft,endRight)+20;
+ sectionTitle(M,y,'Monthly & annual CTC');y+=7;
+ const a=M+5,b=M+182,monthly=R-100,annual=R-5,headH=18,rowH=17;
+ rect(M,y,C,headH,green);
+ text(a,y+12,'Component',8.5,'F2','#ffffff');text(b,y+12,'Calculation basis',8.5,'F2','#ffffff');text(monthly,y+12,'Monthly',8.5,'F2','#ffffff','right');text(annual,y+12,'Annual',8.5,'F2','#ffffff','right');y+=headH;
+ for(const row of d.ctc){
+  const final=row[0]===finalFixedCtc,bold=reportTotal(row[0]),bg=final?green:bold?light:'#ffffff',fg=final?'#ffffff':ink,f=bold?'F2':'F1';
+  if(bold)rect(M,y,C,rowH,bg);
+  text(a,y+11.6,row[0],8.7,f,fg,'left',172,bg);
+  text(b,y+11.6,row[1],8,'F1',final?'#ffffff':muted,'left',monthly-b-83,bg);
+  text(monthly,y+11.6,row[2],8.8,f,fg,'right',88,bg);text(annual,y+11.6,row[3],8.8,f,fg,'right',90,bg);
+  if(!final)rule(M,y+rowH,C);y+=rowH;
+ }
+ y+=15;sectionTitle(M,y,'Coverage & provision checks');y+=6;
+ for(const [label,value] of d.checks){
+  text(M+2,y+9,label,8.2,'F1',muted,'left',C*.47);
+  text(R-2,y+9,value,8.2,'F2',ink,'right',C*.51);rule(M,y+14,C);y+=14;
+ }
+ y+=10;
+ for(const note of d.notes)for(const row of wrap(note,8,'F1',C)){text(M,y,row,8,'F1',muted);y+=10.2;}
+ y+=4;
+ // Scale only unusually dense reports, retaining one physical A4 page.
+ const scale=Math.min(1,(H-2*M)/(y-M));const dx=(W-W*scale)/2,dy=(H-M)*(1-scale);
+ const stream='q '+fmt(scale)+' 0 0 '+fmt(scale)+' '+fmt(dx)+' '+fmt(dy)+' cm\n'+commands.join('\n')+'\nQ';
+ const enc=new TextEncoder(),bytes=v=>typeof v==='string'?enc.encode(v):v;
+ const objects=[null];
+ const add=v=>(objects.push(Array.isArray(v)?v:[v]),objects.length-1);
+ const catalog=add('<< /Type /Catalog /Pages 2 0 R >>');
+ add('<< /Type /Pages /Count 1 /Kids [3 0 R] >>');
+ const imageRefs=images.map((_,i)=>'/I'+(i+1)+' '+(8+i)+' 0 R').join(' ');
+ add('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+W+' '+H+'] /Resources << /Font << /F1 4 0 R /F2 5 0 R /F3 6 0 R >> '+(images.length?'/XObject << '+imageRefs+' >>':'')+' >> /Contents 7 0 R >>');
+ add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
+ add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>');
+ add('<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold /Encoding /WinAnsiEncoding >>');
+ add(['<< /Length '+bytes(stream).length+' >>\nstream\n',stream,'\nendstream']);
+ for(const img of images)add(['<< /Type /XObject /Subtype /Image /Width '+img.w+' /Height '+img.h+' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length '+img.bytes.length+' >>\nstream\n',img.bytes,'\nendstream']);
+ const chunks=[],offsets=[0];let size=0;function append(v){const b=bytes(v);chunks.push(b);size+=b.length;}
+ append('%PDF-1.4\n');for(let i=1;i<objects.length;i++){offsets[i]=size;append(i+' 0 obj\n');for(const part of objects[i])append(part);append('\nendobj\n');}
+ const xref=size;append('xref\n0 '+objects.length+'\n0000000000 65535 f \n'+offsets.slice(1).map(n=>String(n).padStart(10,'0')+' 00000 n \n').join('')+'trailer\n<< /Size '+objects.length+' /Root '+catalog+' 0 R >>\nstartxref\n'+xref+'\n%%EOF');
+ return new Blob(chunks,{type:'application/pdf'});
+}
+
 function printHeading(title,subtitle){
  return '<header><div class="brand">Hollywood Laundry Service</div><h1>'+title+'</h1><p>'+subtitle+'</p></header>';
 }
@@ -996,17 +1146,28 @@ function buildPrintReport(action){
    '<p><strong>Employees</strong> '+rows.length+' · <strong>Total take-home</strong> '+cash(total(values.map(x=>x.take)))+
    ' · <strong>Total company cost</strong> '+cash(total(values.map(x=>x.company)))+'</p>'+recordTable(rows);
  }
- if(action==='printSalary'){
-  const f=document.querySelector('#employeeForm');
-  const gross=resolveSalaryGross(f);
-  if(!gross)return '';
-  const e={...employeePayProfile(f,gross),id:selected,name:f.elements.name.value,code:f.elements.code.value,store:f.elements.store.value};
-  return employeePrintReport(e,estimateInputs(e,state.config,activeMonth),state.config,activeMonth,'Salary and CTC estimate','Full-month estimate');
+ const data=employeeReportPayload(action);
+ return data?employeePrintReport(data.e,data.p,data.c,data.m,data.title,data.description):'';
+}
+function employeeReportPayload(action){
+ if(action==='printSalary'||action==='salaryPdf'){
+  const f=document.querySelector('#employeeForm'),gross=resolveSalaryGross(f);
+  if(!gross)return null;
+  const e={...employeePayProfile(f,gross),id:selected,name:f.elements.name.value,code:f.elements.code.value,store:f.elements.store.value,role:f.elements.role.value};
+  return {e,p:estimateInputs(e,state.config,activeMonth),c:state.config,m:activeMonth,title:'Salary and CTC estimate',description:'Full-month estimate'};
  }
- const p=readPay();
- const saved=record(draft.id,draft.month);
+ if(!draft)return null;
+ const p=readPay(),saved=record(draft.id,draft.month);
  const unchanged=saved&&Object.keys(p).every(key=>JSON.stringify(saved.inputs[key])===JSON.stringify(p[key]))&&JSON.stringify(saved.employee)===JSON.stringify(draft.employee)&&JSON.stringify(saved.config)===JSON.stringify(draft.config);
- return employeePrintReport(draft.employee,p,draft.config,draft.month,'Employee payroll report',unchanged?(draft.employee.kind==='Sample'?'Sample':'Saved record'):'Unsaved payroll preview');
+ return {e:draft.employee,p,c:draft.config,m:draft.month,title:'Employee payroll report',description:unchanged?(draft.employee.kind==='Sample'?'Sample':'Saved record'):'Unsaved payroll preview'};
+}
+function downloadEmployeePdf(action){
+ const data=employeeReportPayload(action);
+ if(!data){say('Enter a salary amount before downloading PDF.');return;}
+ try{
+  const model=employeeReportModel(data.e,data.p,data.c,data.m,data.title,data.description);
+  download(reportFilename(data.e,data.m,data.title==='Employee payroll report'?'Payroll':'Salary and CTC')+'.pdf',employeePdf(model));
+ }catch(err){say('PDF download could not be generated. Use Print to save as PDF.');console.error(err);}
 }
 function printA4(action){
  const report=buildPrintReport(action);
@@ -1014,7 +1175,10 @@ function printA4(action){
  const panel=document.querySelector('#printReport');
  panel.innerHTML=report;
  document.body.classList.add('report-print');
- const cleanup=()=>{document.body.classList.remove('report-print');panel.innerHTML=''};
+ const oldTitle=document.title;
+ const data=action==='printRegister'?null:employeeReportPayload(action);
+ document.title=data?reportFilename(data.e,data.m,data.title==='Employee payroll report'?'Payroll':'Salary and CTC'):'Hollywood Laundry - Payroll register - '+activeMonth;
+ const cleanup=()=>{document.body.classList.remove('report-print');panel.innerHTML='';document.title=oldTitle};
  window.addEventListener('afterprint',cleanup,{once:true});
  window.print();
 }
@@ -1036,6 +1200,7 @@ app.addEventListener('click',ev=>{
  }
  if(action==='csv')exportCsv();
  if(action==='salaryExcel')downloadSalaryExcel();
+ if(action==='salaryPdf'||action==='payrollPdf')downloadEmployeePdf(action);
  if(['print','printSalary','printRegister'].includes(action))printA4(action);
  if(action==='backup')download('Hollywood_Payroll_Backup_'+new Date().toISOString().slice(0,10)+'.json',new Blob([JSON.stringify(state,null,2)],{type:'application/json'}));
  if(action==='restore')document.querySelector('#restoreFile').click();

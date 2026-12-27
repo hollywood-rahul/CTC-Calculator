@@ -167,3 +167,52 @@ button.danger{color:#9b302b;border-color:#e8bcb9;background:#fff9f8}
 dialog{max-width:min(540px,calc(100vw - 32px));border:1px solid var(--line);border-radius:12px;padding:20px;color:var(--ink);background:var(--paper);box-shadow:0 12px 44px #173b3438}
 dialog::backdrop{background:#152f2ac0}
 dialog .actions{justify-content:flex-end;gap:8px;margin-top:14px}
+
+/* One-page salary and payroll report styling */
+.gratuity-choice{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
+.gratuity-choice label{font-size:13px;color:var(--green)}
+.gratuity-choice small{display:block;margin:3px 0 0 18px}
+.export-identity{margin:0}
+.employee-one-page{color:#20352f;font:9pt/1.25 Arial,system-ui,sans-serif}
+.employee-one-page .report-header{display:flex;justify-content:space-between;align-items:center;border-bottom:1pt solid #1c433f;padding:0 0 7pt;margin:0 0 5pt;color:#1c433f}
+.employee-one-page .report-brand{font-size:9pt;font-weight:750;letter-spacing:.07em;border-left:3pt solid #e0c487;padding-left:7pt}
+.employee-one-page .report-header span{font-size:8.5pt;font-weight:700}
+.employee-one-page .report-person{display:flex;flex-direction:column;gap:2pt;margin-bottom:7pt}
+.employee-one-page .report-person strong{font-size:13pt;color:#20352f}
+.employee-one-page .report-person span,.employee-one-page .report-person small{font-size:8pt;color:#53685f}
+.employee-one-page .report-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4pt;margin:8pt 0 10pt}
+.employee-one-page .report-metrics>div{padding:6pt;background:#eaf0e9;min-width:0}
+.employee-one-page .report-metrics>div:nth-child(3){background:#1c433f;color:white}
+.employee-one-page .report-metrics>div small{font-size:7pt;display:block;line-height:1.2}
+.employee-one-page .report-metrics>div:nth-child(3) small{color:#e0ebe3}
+.employee-one-page .report-metrics>div strong{display:block;font-size:12pt;letter-spacing:-.02em;white-space:nowrap;margin-top:3pt}
+.employee-one-page .report-columns{display:grid;grid-template-columns:1fr 1fr;align-items:start;gap:10pt;margin-bottom:9pt}
+.employee-one-page section{margin:0;min-width:0}
+.employee-one-page table{border-collapse:collapse;table-layout:fixed;width:100%;font-variant-numeric:tabular-nums;white-space:normal}
+.employee-one-page .report-salary th:nth-child(1){width:52%}.employee-one-page .report-salary th:nth-child(2){width:32%}.employee-one-page .report-salary th:nth-child(3){width:16%}
+.employee-one-page .report-pay th:first-child{width:65%}
+.employee-one-page .report-ctc th:nth-child(1){width:34%}.employee-one-page .report-ctc th:nth-child(2){width:29%;text-align:left}.employee-one-page .report-ctc th:nth-child(3){width:18%}.employee-one-page .report-ctc th:nth-child(4){width:19%}
+.employee-one-page .report-ctc thead th{background:#1c433f;color:white}
+.employee-one-page .report-ctc td:nth-child(2){color:#53685f;font-size:7.5pt}
+.employee-one-page .report-total td{background:#eaf0e9;font-weight:700}
+.employee-one-page .report-final td{background:#1c433f;color:#fff;font-weight:700}
+.employee-one-page .report-final td:nth-child(2){color:#fff}
+.employee-one-page .report-checks{display:grid;grid-template-columns:1fr;gap:0;margin-top:10pt;border-top:.7pt solid #d8e2d9}
+.employee-one-page .report-checks>div{display:flex;justify-content:space-between;gap:10pt;border-bottom:.5pt solid #d8e2d9;padding:2.5pt 2pt;font-size:7.8pt}
+.employee-one-page .report-checks span{color:#53685f}
+.employee-one-page .report-checks strong{text-align:right}
+.employee-one-page .report-notes{color:#53685f;font-size:7.5pt;margin-top:6pt}
+@media print{
+ body.report-print{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+ #printReport .employee-one-page{font:8.5pt/1.18 Arial,system-ui,sans-serif}
+ #printReport .employee-one-page h1{font:700 22pt/1.08 Georgia,serif;color:#1c433f;margin:4pt 0 6pt;letter-spacing:-.02em}
+ #printReport .employee-one-page h3{font:700 10.5pt/1.2 Arial,sans-serif;color:#1c433f;margin:0 0 3pt}
+ #printReport .employee-one-page table{font-size:8.2pt}
+ #printReport .employee-one-page th,#printReport .employee-one-page td{padding:3.3pt 3.1pt;border-bottom:.5pt solid #d8e2d9;font-size:inherit;line-height:1.15}
+ #printReport .employee-one-page .report-ctc td:nth-child(2){font-size:7.5pt}
+ #printReport .employee-one-page .report-notes p{margin:2pt 0}
+ #printReport .employee-one-page .report-metrics small{font-size:7pt}
+ #printReport .employee-one-page .report-person small{font-size:8pt}
+ #printReport .employee-one-page .report-columns,#printReport .employee-one-page .report-metrics,#printReport .employee-one-page .report-checks{break-inside:avoid}
+ #printReport .employee-one-page .report-columns section{break-inside:avoid}
+}
