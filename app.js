@@ -393,7 +393,33 @@ function recordTable(rows){
 }
 function peopleView(){
  app.innerHTML='<div class="bar"><div><h1>Employees</h1><div class="muted">Choose monthly gross, target take-home, monthly CTC or yearly CTC.</div></div>'+button('addEmployee','+ Add employee','primary')+'</div><article class="table">'+
- (state.people.length?'<table><thead><tr><th>Name</th><th>Employee code</th><th>Store</th><th>Role</th><th class="num">Monthly gross</th><th></th></tr></thead><tbody>'+state.people.map(e=>'<tr><td>'+html(e.name)+' '+badge(e)+'</td><td>'+html(e.code)+'</td><td>'+html(e.store)+'</td><td>'+html(e.role)+'</td><td class="num">'+whole.format(fixedGross(e,state.config))+'</td><td><div class="actions">'+button('editEmployee','Edit','',e.id)+button('editPayroll','Payroll','',e.id)+'</div></td></tr>').join('')+'</tbody></table>':'<p>Add an employee to start.</p>')+'</article>';
+ (state.people.length?'<table><thead><tr><th>Name</th><th>Employee code</th><th>Store</th><th>Role</th><th class="num">Monthly gross</th><th></th></tr></thead><tbody>'+state.people.map(e=>'<tr><td>'+html(e.name)+' '+badge(e)+'</td><td>'+html(e.code)+'</td><td>'+html(e.store)+'</td><td>'+html(e.role)+'</td><td class="num">'+whole.format(fixedGross(e,state.config))+'</td><td><div class="actions">'+button('editEmployee','Edit','',e.id)+button('editPayroll','Payroll','',e.id)+button('deleteEmployee','Delete','danger',e.id)+'</div></td></tr>').join('')+'</tbody></table>':'<p>Add an employee to start.</p>')+'</article>'+
+ '<dialog id="employeeDeleteDialog" aria-labelledby="deleteTitle"></dialog>';
+}
+function openEmployeeDelete(id){
+ const e=state.people.find(x=>x.id===id);if(!e)return;
+ const count=state.records.filter(r=>r.id===id).length;
+ const dialog=document.querySelector('#employeeDeleteDialog');
+ dialog.innerHTML='<h2 id="deleteTitle">Delete employee permanently?</h2><p><strong>'+html(e.name)+'</strong> · '+html(e.code)+'</p>'+
+  (count?'<p>This employee has '+count+' saved payroll record'+(count===1?'':'s')+'. You can keep those records as historical payroll or permanently delete them too. The employee profile will be removed either way.</p>':'<p>This employee has no saved payroll records. Deleting removes the profile permanently.</p>')+
+  '<p class="muted">This cannot be undone unless you have a backup.</p>'+
+  '<div class="actions">'+button('cancelEmployeeDelete','Cancel')+button('backup','Download backup')+
+  button('confirmEmployeeDelete',count?'Delete employee only':'Delete employee','danger',id)+
+  (count?button('confirmEmployeeAndPayrollDelete','Delete employee & payroll','danger',id):'')+'</div>';
+ dialog.showModal();
+}
+function deleteEmployee(id,removePayroll=false){
+ if(storageIssue){say(storageIssue);return false;}
+ const e=state.people.find(x=>x.id===id);if(!e)return false;
+ const count=state.records.filter(r=>r.id===id).length;
+ if(removePayroll&&count&&!confirm('Permanently delete '+e.name+' ('+e.code+') and all '+count+' saved payroll records? This also removes these records from monthly totals, print reports and exports.'))return false;
+ const next=snapshot(state);
+ next.people=next.people.filter(x=>x.id!==id);
+ if(removePayroll)next.records=next.records.filter(r=>r.id!==id);
+ if(!commit(next))return false;
+ navigate('people');
+ say(removePayroll?'Employee and '+count+' payroll record'+(count===1?'':'s')+' deleted.':count?'Employee deleted. '+count+' historical payroll record'+(count===1?' is':'s are')+' retained.':'Employee deleted.');
+ return true;
 }
 function employeeView(){
  const e=state.people.find(x=>x.id===selected)||{...employeeDefaults,bonusMode:companyGrossBonus,salaryPolicy:'hra-only',hraApplicable:true};
@@ -725,11 +751,12 @@ function payrollView(reset=true){
   draft=r?snapshot(r):e?{id:e.id,month:activeMonth,employee:snapshot(e),config:snapshot(state.config),inputs:initialPayrollInputs(e,state.config,activeMonth),updated:null}:null;
   if(!r&&draft?.employee.salaryPolicy==='hra-only'&&hasPriorPf(e.id))draft.employee.pfPreviouslyCovered=true;
  }
- const personOptions=state.people.map(e=>'<option value="'+html(e.id)+'"'+(selected===e.id?' selected':'')+'>'+html(e.name+' · '+e.code)+'</option>').join('');
+ const historicalOnly=draft&&!state.people.some(x=>x.id===draft.id);
+ const personOptions=(historicalOnly?'<option value="'+html(draft.id)+'" selected>'+html(draft.employee.name+' · '+draft.employee.code+' (deleted employee; saved record only)')+'</option>':'')+state.people.map(e=>'<option value="'+html(e.id)+'"'+(selected===e.id?' selected':'')+'>'+html(e.name+' · '+e.code)+'</option>').join('');
  const head='<div class="bar"><div><h1>Employee payroll</h1><div class="muted">'+html(monthText(activeMonth))+'</div></div>'+button('register','Back to register')+'</div><label class="no-print">Employee<select id="payPerson"><option value="">Choose an employee</option>'+personOptions+'</select></label>';
  if(!draft){app.innerHTML=head+'<article style="margin-top:14px"><p>Choose an employee to enter this month’s pay.</p>'+button('addEmployee','+ Add employee','primary')+'</article>';return;}
  const p=draft.inputs,e=draft.employee,c=draft.config;
- app.innerHTML=head+'<div class="layout" style="margin-top:14px"><article><h2>'+html(e.name)+' '+badge(e)+'</h2><form id="payForm"><h3 class="form-heading">Attendance and overtime</h3><div class="grid">'+
+ app.innerHTML=head+(historicalOnly?'<p class="notice">This employee profile was deleted. This is an existing historical payroll record; new payroll cannot be created for this employee.</p>':'')+'<div class="layout" style="margin-top:14px"><article><h2>'+html(e.name)+' '+badge(e)+'</h2><form id="payForm"><h3 class="form-heading">Attendance and overtime</h3><div class="grid">'+
  field('paid','Paid days out of '+days(activeMonth),p.paid,{max:days(activeMonth)})+field('ot','Verified overtime minutes',p.ot,{step:1})+
   (c.allowanceSplitVersion===3&&fixedSalary(e,c)[4]>0?field('responsibilityDays','Eligible responsibility days (blank = all paid days)',p.responsibilityDays,{max:days(activeMonth),required:false}):'')+
  '</div><details><summary>Incentives earned</summary><p class="muted">Enter verified awards. Attendance counts unapproved absences and lateness only. Use recorded quality, service and handover results.</p><div class="grid">'+
@@ -737,7 +764,7 @@ function payrollView(reset=true){
  '</div><p class="muted">Monthly caps: '+c.caps.filter((cap,i)=>cap||p.awards[i]).map(cash).join(' / ')+' in the order shown.</p></details>'+
  '<details><summary>Other earnings, deductions and overrides</summary><div class="grid">'+
  [['esiDays','Actual ESI wage days (review for part-month pay)'],['other','Other cash earnings (₹)'],['bonusCash','Statutory bonus paid (₹)'],['tds','Salary TDS (₹)'],['deductions','Other lawful deductions (₹)'],['reimburse','Expense reimbursements (₹)'],['oneOff','One-time company cost (₹)'],['esiOverride','Verified ESI wage override (₹)'],['bonusOverride','Verified annual bonus provision (₹)']].filter(([k])=>e.esi!=='Excluded'||e.salaryPolicy==='hra-only'||!['esiDays','esiOverride'].includes(k)).map(([k,l])=>field(k,l,p[k],{required:false,max:k==='esiDays'?days(activeMonth):''})).join('')+
- '</div>'+(c.allowanceSplitVersion===3&&(e.esi!=='Excluded'||e.salaryPolicy==='hra-only')?check('esiContinue','Confirm ESI coverage continues for this contribution period',p.esiContinue):'')+'<small>Blank overrides use the payroll estimate. Confirm ESI contribution-period coverage and any incentive exclusions before filing.</small></details><details><summary>Salary and settings used for this month</summary><p>Fixed monthly gross recorded <strong>'+cash(fixedGross(e,c))+'</strong></p><p class="muted">A saved record uses the profile and settings captured when it was created.</p>'+button('refreshRates','Use current profile and settings','',e.id)+'</details>'+
+ '</div>'+(c.allowanceSplitVersion===3&&(e.esi!=='Excluded'||e.salaryPolicy==='hra-only')?check('esiContinue','Confirm ESI coverage continues for this contribution period',p.esiContinue):'')+'<small>Blank overrides use the payroll estimate. Confirm ESI contribution-period coverage and any incentive exclusions before filing.</small></details><details><summary>Salary and settings used for this month</summary><p>Fixed monthly gross recorded <strong>'+cash(fixedGross(e,c))+'</strong></p><p class="muted">A saved record uses the profile and settings captured when it was created.</p>'+(historicalOnly?'':button('refreshRates','Use current profile and settings','',e.id))+'</details>'+
  '<p>'+check('reviewed','Payroll inputs and coverage reviewed',p.reviewed)+'</p><div class="actions no-print"><button class="primary">Save payroll record</button>'+button('print','Print A4')+'</div></form></article><article id="payPreview"></article></div>';
  payrollPreview();
 }
@@ -827,7 +854,7 @@ function validateBackup(data){
  if(ids.size!==data.people.length||new Set(data.people.map(e=>e.code.toLowerCase())).size!==ids.size)fail();
  const saved=new Set();
  for(const r of data.records){
-  if(!r||!ids.has(r.id)||!validMonth(r.month)||!employee(r.employee)||r.employee.id!==r.id||!config(r.config)||!r.inputs)fail();
+  if(!r||!validMonth(r.month)||!employee(r.employee)||r.employee.id!==r.id||!config(r.config)||!r.inputs)fail();
   if(r.config.allowanceSplitVersion===3&&r.employee.gross!==undefined&&r.employee.gross<minimumGross(r.employee,r.config))fail();
    const p=r.inputs,key=JSON.stringify([r.id,r.month]);
   if(saved.has(key)||!monthKeys.every(k=>k.endsWith('Override')?(p[k]===null||number(p[k])):number(p[k]))||p.paid>days(r.month)||p.esiDays>days(r.month)||(p.responsibilityDays!=null&&!range(p.responsibilityDays,0,days(r.month)))||(p.esiContinue!==undefined&&typeof p.esiContinue!=='boolean')||!array(p.awards,5,number)||typeof p.reviewed!=='boolean')fail();
@@ -995,6 +1022,11 @@ app.addEventListener('click',ev=>{
  const btn=ev.target.closest('button[data-action]');if(!btn)return;
  const action=btn.dataset.action,id=btn.dataset.id;
  if(action==='register'||action==='people'){navigate(action);return}
+ if(action==='deleteEmployee'){openEmployeeDelete(id);return}
+ if(action==='cancelEmployeeDelete'){document.querySelector('#employeeDeleteDialog')?.close();return}
+ if(action==='confirmEmployeeDelete'||action==='confirmEmployeeAndPayrollDelete'){
+  deleteEmployee(id,action==='confirmEmployeeAndPayrollDelete');return;
+ }
  if(['newPayroll','editPayroll','addEmployee','editEmployee'].includes(action)){
   selected=id||'';view=action.endsWith('Employee')?'employee':'payroll';say(storageIssue);render();return;
  }
@@ -1088,6 +1120,7 @@ app.addEventListener('submit',ev=>{
   if(commit(next)){navigate('people');say('Employee saved. Open Payroll beside the employee to enter the month.');}
  }
  if(f.id==='payForm'){
+  if(!next.people.some(x=>x.id===draft.id)&&!record(draft.id,draft.month)){say('This employee was deleted. New payroll cannot be created.');return;}
   if(datedWageFloorExpired(draft.employee,draft.month,draft.config)){say('The selected wage preset is outside its effective period. Use the verified rate for this month or load updated settings.');return;}
   const inputs=readPay();
    const estimate=calculate(draft.employee,inputs,draft.config,draft.month);

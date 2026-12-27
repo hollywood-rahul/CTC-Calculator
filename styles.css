@@ -161,3 +161,9 @@ dd{margin:0;text-align:right;white-space:nowrap;font-variant-numeric:tabular-num
  #printReport small{font-size:8pt}#printReport details{display:none}
  #printReport h3{break-after:avoid}
 }
+
+/* Employee deletion: clearly distinguished from routine actions. */
+button.danger{color:#9b302b;border-color:#e8bcb9;background:#fff9f8}
+dialog{max-width:min(540px,calc(100vw - 32px));border:1px solid var(--line);border-radius:12px;padding:20px;color:var(--ink);background:var(--paper);box-shadow:0 12px 44px #173b3438}
+dialog::backdrop{background:#152f2ac0}
+dialog .actions{justify-content:flex-end;gap:8px;margin-top:14px}
