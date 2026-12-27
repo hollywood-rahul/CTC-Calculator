@@ -101,6 +101,7 @@ function allocatedAllowances(e,c){
  return (a.conveyance??0)+(a.meal??0)+(a.responsibilityEnabled?(a.responsibility??0):0);
 }
 function minimumGross(e,c){
+ if(e.salaryPolicy==='standard')return Math.ceil(employeeWageFloor(e,c)||c.minWage);
  const a=allowanceAmounts(e,c);
  return allocatedAllowances(e,c)+(a.hra??0)+Math.max(1,employeeWageFloor(e,c)||1);
 }
@@ -132,7 +133,18 @@ function automaticSalary(e,c){
  const basic=gross-total(Object.values(amounts));
  return [basic,0,amounts.hra,0,amounts.responsibility,amounts.conveyance,amounts.meal,0];
 }
+// Proposed simplified structure: only Basic and actual qualifying allowances.
+// Never suppress statutory wage add-backs or contributions on actual earnings.
+function standardSalary(e,c){
+ const gross=e.gross, a=allowanceAmounts(e,c);
+ const floor=employeeWageFloor(e,c)||c.minWage;
+ const basicFloor=Math.min(gross,Math.max(Math.ceil(floor),Math.ceil(gross*.60),Math.ceil(modelledWageFloor(gross,e,c))));
+ const conveyance=a.conveyanceVerified?Math.min(gross-basicFloor,Math.round(gross*.05)):0;
+ const hra=e.hraApplicable===false?0:Math.max(0,gross-basicFloor-conveyance);
+ return [gross-hra-conveyance,0,hra,0,0,conveyance,0,0];
+}
 function fixedSalary(e,c){
+ if(e.salaryPolicy==='standard'&&e.gross!==undefined)return standardSalary(e,c);
  const floor=employeeWageFloor(e,c);
  // Version 3 uses editable employee-specific cash allowances. Historic snapshots
  // without the version retain their previous split and treatment.
@@ -270,7 +282,7 @@ const metric=(label,value)=>'<div class="metric"><small>'+label+'</small><strong
 const line=(label,value)=>'<div><dt>'+label+'</dt><dd>'+cash(value)+'</dd></div>';
 function takeHomeBreakdown(x,p,c,compact=false){
  const deductions=rnd(x.pf+x.esi+x.pt+x.lwf+p.tds+p.deductions);
- const pfLabel='Employee PF'+(!compact&&x.pfWage?' ('+cash(x.pfWage)+' × '+c.pfEmployee+'%)':'');
+ const pfLabel='Employee PF'+(x.pfWage?' ('+cash(x.pfWage)+' × '+c.pfEmployee+'%)':'');
  return '<section><h3>Take-home pay</h3><dl>'+
  (!compact||x.grossEarned!==x.gross?line('Earned fixed salary',x.grossEarned):'')+
  (x.incentive?line('Incentives',x.incentive):'')+(x.ot?line('Overtime',x.ot):'')+
@@ -314,7 +326,7 @@ function ctcBreakdown(x){
  '</tbody></table></div>'+wageDetails+'<small>Annual figures use unrounded monthly provisions × 12. Variable earnings and agency costs are separate.</small></section>';
 }
 function salaryBreakdown(parts,gross,format=whole.format){
- const rows=[0,2,5,6,4,1,3,7].filter(i=>[0,2,5,6,4].includes(i)||parts[i]!==0).map(i=>[i===0?'Basic Pay':allowances[i-1],parts[i]]);
+ const rows=[0,2,5,6,4,1,3,7].filter(i=>i===0||parts[i]!==0).map(i=>[i===0?'Basic Pay':allowances[i-1],parts[i]]);
  rows.push(['Fixed monthly gross',gross]);
  return '<div class="table"><table class="salary-breakdown"><thead><tr><th scope="col">Salary component</th><th scope="col" class="num">Amount</th><th scope="col" class="num">% of gross</th></tr></thead><tbody>'+
  rows.map(([label,value],i)=>{
@@ -354,7 +366,7 @@ function peopleView(){
  (state.people.length?'<table><thead><tr><th>Name</th><th>Employee code</th><th>Store</th><th>Role</th><th class="num">Monthly gross</th><th></th></tr></thead><tbody>'+state.people.map(e=>'<tr><td>'+html(e.name)+' '+badge(e)+'</td><td>'+html(e.code)+'</td><td>'+html(e.store)+'</td><td>'+html(e.role)+'</td><td class="num">'+whole.format(fixedGross(e,state.config))+'</td><td><div class="actions">'+button('editEmployee','Edit','',e.id)+button('editPayroll','Payroll','',e.id)+'</div></td></tr>').join('')+'</tbody></table>':'<p>Add an employee to start.</p>')+'</article>';
 }
 function employeeView(){
- const e=state.people.find(x=>x.id===selected)||{...employeeDefaults,bonusMode:companyGrossBonus};
+ const e=state.people.find(x=>x.id===selected)||{...employeeDefaults,bonusMode:companyGrossBonus,salaryPolicy:'standard',hraApplicable:true};
  const calculator=view==='salary'||view==='ctc',initialMode=view==='ctc'?'Monthly CTC':'Monthly gross';
  const details=field('name','Employee name',e.name,{type:'text',required:!calculator})+
   field('code','Employee code',e.code,{type:'text',required:!calculator})+
@@ -375,9 +387,20 @@ function employeeView(){
    '<input name="'+k+'Amount" aria-label="'+allowanceLabels[k]+' amount (₹/month)" type="number" min="0" max="100000000" step="1" value="'+html(a[k]??'')+'"'+(manual?'':' readonly')+'></label>'+
    '<label class="override-toggle"><input type="checkbox" name="'+k+'Manual"'+(manual?' checked':'')+'> Override</label></div>';
  };
- const allowanceInput=allowanceField('hra')+allowanceField('conveyance')+allowanceField('meal')+
+ const legacyAllowanceInput=allowanceField('hra')+allowanceField('conveyance')+allowanceField('meal')+
   select('responsibilityEnabled','Responsibility allowance (assigned store keys)?',['No','Yes'],a.responsibilityEnabled?'Yes':'No',v=>v==='Yes'?'Yes — applicable':'No — not applicable')+
   allowanceField('responsibility');
+ const standard=e.salaryPolicy==='standard';
+ const policySelect=e.id?select('salaryPolicy','Salary structure',['legacy','standard'],standard?'standard':'legacy',v=>v==='standard'?'Simplified (Basic + qualifying allowances)':'Existing contractual structure'):'<input type="hidden" name="salaryPolicy" value="standard">';
+ const allowanceInput=policySelect+
+  '<div id="standardAllowances"'+(standard?'':' hidden')+'>'+
+  check('hraApplicable','Genuine HRA is part of the salary',e.hraApplicable!==false)+
+  check('standardConveyance','Genuine conveyance allowance (5% of gross)',a.conveyanceVerified)+
+  '<div class="grid"><label>HRA (balance)<input id="standardHra" readonly type="number"></label><label>Qualifying conveyance<input id="standardConveyanceAmount" readonly type="number"></label></div>'+
+  '<small>Basic is at least 60% of gross or the applicable wage floor, whichever is higher. No fixed meal, responsibility or other wage-bearing allowances. If HRA or conveyance does not genuinely apply, leave it unchecked.</small>'+
+  (e.id?'<p><small>Changing an existing salary structure requires agreed prospective terms. Saved monthly records are not changed.</small></p>':'')+
+  '</div><div id="legacyAllowances"'+(standard?' hidden':'')+'>'+legacyAllowanceInput+
+  '<small>Existing fixed amounts are retained. Wage-bearing allowances still count for PF.</small></div>';
  const bonus=select('bonusMode','Annual bonus basis',bonusChoices,bonusSelection(e),v=>({
   [companyGrossBonus]:'One month of statutory wage estimate',[basicBudgetBonus]:'One month of Basic Pay',[grossBudgetBonus]:'One month of Gross Salary',
   'Use configured rate':'Configured statutory rate','Enter annual provision':'Enter annual amount','Not applicable':'Not included','Pending review':'Pending review'})[v]??v)+
@@ -385,7 +408,7 @@ function employeeView(){
  const mandatoryCoverage=select('pf','PF contribution basis',['Capped','Full','Excluded'],e.pf)+
   select('esi','ESI coverage',['Auto','Covered','Excluded'],e.esi,mode=>({Auto:'Automatic · statutory wage ceiling',Covered:'Confirmed covered / continuing',Excluded:'Verified excluded'})[mode]);
  const benefits=[['pt','Professional tax'],['lwf','Labour welfare fund'],['gratuity','Gratuity']].map(([k,l])=>check(k,l,e[k])).join('');
- const other=check('conveyanceVerified','Conveyance is verified for statutory wage exclusion',a.conveyanceVerified)+
+ const other='<div id="legacyConveyance"'+(standard?' hidden':'')+'>'+check('conveyanceVerified','Conveyance is verified for statutory wage exclusion',a.conveyanceVerified)+'</div>'+
   field('agencyFee','Agency fee (% of gross)',e.agencyFee,{max:100,required:false})+
   field('relief','Backup staffing (₹/month)',e.relief,{required:false});
  const exp=calculator?'':'<article class="input-card"><h2 class="form-heading">Employee details</h2><div class="grid employee-id">'+details+'</div></article>';
@@ -401,7 +424,7 @@ function employeeView(){
   field('leaveDays','Annual leave days',e.leaveDays??14,{min:0,max:365,step:1})+'</div></div>'+
   '<small>Leave uses gross pay ÷ 26 × leave days.</small>'+zoneAWageTable()+'</article>'+
   '<article class="input-card"><h2 class="form-heading">Allowances <small>₹ / month</small></h2><div class="allowances-controls">'+allowanceInput+'</div>'+
-  '<small>Calculated from gross. Override only if needed. The wage floor takes priority.</small></article>'+
+  '</article>'+
   '<article class="input-card"><h2 class="form-heading">Bonus &amp; coverage</h2><div class="grid salary-controls">'+bonus+mandatoryCoverage+'</div>'+
   '<details id="coverageOptions"><summary>Other payroll options</summary><div class="grid">'+other+'</div><div class="check-list">'+benefits+'</div>'+
   '<small>Use a verified exclusion or continuation setting. Responsibility days can be adjusted in monthly payroll.</small></details></article>'+
@@ -428,12 +451,17 @@ function employeePreview(){
  if(basicOption)basicOption.disabled=structure!==percentageSplit;
  const custom=f.elements.customFloor;
  if(custom){custom.disabled=structure!==customWageFloor;custom.required=!custom.disabled;custom.closest('label').hidden=custom.disabled;}
+ const standard=f.elements.salaryPolicy?.value==='standard';
+ const legacyPanel=document.querySelector('#legacyAllowances'),standardPanel=document.querySelector('#standardAllowances'),legacyConveyance=document.querySelector('#legacyConveyance');
+ if(legacyPanel)legacyPanel.hidden=standard;
+ if(standardPanel)standardPanel.hidden=!standard;
+ if(legacyConveyance)legacyConveyance.hidden=standard;
  const responsibility=f.elements.responsibilityAmount;
  const enabled=f.elements.responsibilityEnabled?.value==='Yes';
  if(responsibility){
-  responsibility.disabled=!enabled;
+  responsibility.disabled=standard||!enabled;
   responsibility.closest('.allowance-row').hidden=!enabled;
-  if(f.elements.responsibilityManual)f.elements.responsibilityManual.disabled=!enabled;
+  if(f.elements.responsibilityManual)f.elements.responsibilityManual.disabled=standard||!enabled;
  }
  const bonusAmount=f.elements.bonusAnnual;
  if(bonusAmount){
@@ -446,11 +474,22 @@ function employeePreview(){
  const profile=employeePayProfile(f,gross||0);
  const previewFixed=gross?fixedSalary(profile,state.config):null;
  const indices={hra:2,conveyance:5,meal:6,responsibility:4};
+ if(standard&&previewFixed){
+  const hra=document.querySelector('#standardHra'),conv=document.querySelector('#standardConveyanceAmount');
+  if(hra)hra.value=String(previewFixed[2]);
+  if(conv)conv.value=String(previewFixed[5]);
+ }
+ else if(standard){
+  for(const id of ['#standardHra','#standardConveyanceAmount']){const el=document.querySelector(id);if(el)el.value='';}
+ }
  for(const k of allowanceKeys){
   const input=f.elements[k+'Amount'],manual=f.elements[k+'Manual'];
   if(!input)continue;
   // Automatic values are shown as real read-only field values, never interpreted as manual inputs.
   if(manual){
+   if(standard){input.disabled=true;input.required=false;manual.disabled=true;continue;}
+   input.disabled=k==='responsibility'&&!enabled;
+   manual.disabled=k==='responsibility'&&!enabled;
    input.readOnly=!manual.checked;
    input.required=manual.checked&&!input.disabled;
    if(!manual.checked)input.value=previewFixed?String(previewFixed[indices[k]]):'';
@@ -467,11 +506,12 @@ function employeePreview(){
   preview.innerHTML='<div class="result-card empty-result"><h2>Salary calculation</h2><p role="alert">'+html(message)+'</p></div>';
   return;
  }
+ const standardNote=standard?'<p class="target-note">PF wage: <strong>'+cash(estimate.pfWage)+'</strong> · Basic Pay: <strong>'+cash(estimate.fixed[0])+'</strong>. '+(Math.abs(estimate.pfWage-estimate.fixed[0])<.01?'Equal for this fixed salary.':'Different due to coverage, ceiling or statutory wage adjustment.')+' Actual payroll can differ where additional earnings count as wages.</p>':'';
  const targetNote=mode.key?'<p class="target-note">Requested '+mode.name+' <strong>'+cash(entered)+'</strong> · Calculated <strong>'+cash(estimate[mode.key])+'</strong></p>':'';
  const warnings=estimate.warnings.length?'<div class="notice compact-notice" role="status"><strong>Review before payroll</strong><ul>'+estimate.warnings.map(w=>'<li>'+html(w)+'</li>').join('')+'</ul></div>':'';
  const extraCost=profile.agencyFee>0||profile.relief>0?'<p class="target-note">Estimated company cost incl. optional costs: <strong>'+cash(estimate.company)+'</strong> / month</p>':'';
  preview.innerHTML='<div class="cards result-metrics">'+metric('Fixed monthly gross',gross)+metric('Estimated take-home',estimate.take)+
-  metric('Final monthly fixed CTC',estimate.fixedCtc)+metric('Final yearly fixed CTC',estimate.annual)+'</div>'+targetNote+extraCost+warnings+
+  metric('Final monthly fixed CTC',estimate.fixedCtc)+metric('Final yearly fixed CTC',estimate.annual)+'</div>'+targetNote+standardNote+extraCost+warnings+
   '<div class="calc-columns"><article class="result-card"><h3>Fixed salary breakup</h3>'+salaryBreakdown(estimate.fixed,gross)+'</article>'+
   '<article class="result-card">'+takeHomeBreakdown(estimate,monthlyDefaults(activeMonth),state.config,true)+'</article></div>'+
   '<article class="result-card ctc-card">'+ctcBreakdown(estimate)+'</article>'+
@@ -490,6 +530,11 @@ function employeePayProfile(form,gross){
  profile.allowanceAmounts={hra:allowanceValue('hra'),conveyance:allowanceValue('conveyance'),
   conveyanceVerified:form.elements.conveyanceVerified?.checked??false,meal:allowanceValue('meal'),
   responsibilityEnabled:get('responsibilityEnabled','No')==='Yes',responsibility:get('responsibilityEnabled','No')==='Yes'?allowanceValue('responsibility'):null};
+ if(get('salaryPolicy','legacy')==='standard'){
+  profile.salaryPolicy='standard';
+  profile.hraApplicable=form.elements.hraApplicable?.checked??true;
+  profile.allowanceAmounts={hra:null,conveyance:null,meal:0,responsibility:0,responsibilityEnabled:false,conveyanceVerified:form.elements.standardConveyance?.checked??false};
+ }else profile.salaryPolicy='legacy';
  return {...profile,...readBonusChoice(form),wageStructure:get('wageStructure',percentageSplit),customFloor:get('wageStructure',percentageSplit)===customWageFloor?Number(get('customFloor',0)):0};
 }
 const salaryEntryModes={
@@ -557,7 +602,7 @@ function salaryStructureIssue(form){
  if(form.elements.calcMonth&&!validMonth(form.elements.calcMonth.value))return 'Select a valid payroll month.';
  if(form.elements.leaveDays?.value===''||!Number.isInteger(profile.leaveDays)||profile.leaveDays<0||profile.leaveDays>365)return 'Enter annual leave days between 0 and 365 (whole days).';
  const a=profile.allowanceAmounts;
- if(!allowanceKeys.filter(k=>k!=='responsibility'||a.responsibilityEnabled).every(k=>a[k]===null||(Number.isSafeInteger(a[k])&&a[k]>=0&&a[k]<=100000000)))return 'Enter non-negative whole-rupee allowance amounts, or leave blank for automatic calculation.';
+ if(profile.salaryPolicy!=='standard'&&!allowanceKeys.filter(k=>k!=='responsibility'||a.responsibilityEnabled).every(k=>a[k]===null||(Number.isSafeInteger(a[k])&&a[k]>=0&&a[k]<=100000000)))return 'Enter non-negative whole-rupee allowance amounts, or leave blank for automatic calculation.';
  if(profile.wageStructure===percentageSplit)return '';
  const floor=employeeWageFloor(profile,state.config);
  if(!Number.isSafeInteger(floor)||floor<1||floor>100000000)return 'Enter a verified monthly minimum wage in whole rupees.';
@@ -662,7 +707,7 @@ function payrollPreview(){
 function settingsView(){
  const c=state.config;
  const schedule=zoneASchedule(c);
- app.innerHTML='<h1>Settings &amp; backup</h1><p class="muted">Settings apply when you create a payroll record. Review the sample payroll and statutory settings before use.</p><article><form id="settingsForm"><h2>Automatic salary allowance percentages</h2><p class="muted">All percentages are of monthly fixed gross. Basic Pay is the balance, at least 50% by default, and automatic allowances are reduced if necessary for the Basic Pay floor. Responsibility applies only when selected. Manual rupee overrides take precedence. Set total automatic rates to no more than 50%.</p><div class="grid">'+
+ app.innerHTML='<h1>Settings &amp; backup</h1><p class="muted">Settings apply when you create a payroll record. Review the sample payroll and statutory settings before use.</p><article><form id="settingsForm"><h2>Existing salary structures: allowance percentages</h2><p class="muted">New calculations use the simplified structure (Basic at least 60% or the wage floor, optional genuine HRA and 5% genuine conveyance). The rates below apply only to existing contractual structures. All percentages are of monthly fixed gross. Basic Pay is the balance, at least 50% by default, and automatic allowances are reduced if necessary for the Basic Pay floor. Responsibility applies only when selected. Manual rupee overrides take precedence. Set total automatic rates to no more than 50%.</p><div class="grid">'+
  allowanceKeys.map(k=>field(k+'Percent',allowanceLabels[k]+' (% of gross)',c.allowancePercentages[k],{max:50,step:'0.1'})).join('')+
  '</div><h2>Zone A monthly wage rates</h2><p>Enter the verified monthly amounts in rupees and the months they cover. These rates feed the Basic Pay structure dropdown. Saved payroll records retain the rates captured for that month.</p><div class="grid">'+
  zoneAWages.map(({category},i)=>field('zoneARate'+i,category+' (₹/month)',schedule.monthly[i],{min:1,max:100000000,step:1})).join('')+
@@ -723,7 +768,7 @@ function validateBackup(data){
  const str=x=>typeof x==='string'&&x.length<=150;
  const allowanceAmount=v=>Number.isSafeInteger(v)&&range(v,0,100000000);
  const validAllowances=a=>a&&allowanceKeys.every(k=>a[k]===null||allowanceAmount(a[k]))&&['conveyanceVerified','responsibilityEnabled'].every(k=>typeof a[k]==='boolean');
- const employee=e=>e&&(e.allowanceAmounts===undefined||validAllowances(e.allowanceAmounts))&&(e.leaveDays===undefined||(Number.isInteger(e.leaveDays)&&e.leaveDays>=0&&e.leaveDays<=365))&&(e.wageStructure===undefined||wageStructures.includes(e.wageStructure)||Object.hasOwn(wbWageFloors,e.wageStructure))&&(e.wageStructure!==customWageFloor||(Number.isSafeInteger(e.customFloor)&&range(e.customFloor,1,100000000)))&&['id','code','name','store','role'].every(k=>str(e[k]))&&e.id&&e.code&&e.name&&(e.gross===undefined?range(e.basic,.01):Number.isSafeInteger(e.gross)&&range(e.gross,1,100000000))&&range(e.agencyFee,0,100)&&number(e.relief)&&['Sample','Employee'].includes(e.kind)&&['Capped','Full','Excluded'].includes(e.pf)&&['Auto','Covered','Excluded'].includes(e.esi)&&['pt','lwf','gratuity','bonus'].every(k=>typeof e[k]==='boolean')&&(e.bonusMode===undefined||e.bonusMode===legacyGrossBonus||bonusChoices.includes(e.bonusMode))&&(e.bonusMode!=='Enter annual provision'||number(e.bonusAnnual));
+ const employee=e=>e&&(e.salaryPolicy===undefined||['standard','legacy'].includes(e.salaryPolicy))&&(e.hraApplicable===undefined||typeof e.hraApplicable==='boolean')&&(e.allowanceAmounts===undefined||validAllowances(e.allowanceAmounts))&&(e.leaveDays===undefined||(Number.isInteger(e.leaveDays)&&e.leaveDays>=0&&e.leaveDays<=365))&&(e.wageStructure===undefined||wageStructures.includes(e.wageStructure)||Object.hasOwn(wbWageFloors,e.wageStructure))&&(e.wageStructure!==customWageFloor||(Number.isSafeInteger(e.customFloor)&&range(e.customFloor,1,100000000)))&&['id','code','name','store','role'].every(k=>str(e[k]))&&e.id&&e.code&&e.name&&(e.gross===undefined?range(e.basic,.01):Number.isSafeInteger(e.gross)&&range(e.gross,1,100000000))&&range(e.agencyFee,0,100)&&number(e.relief)&&['Sample','Employee'].includes(e.kind)&&['Capped','Full','Excluded'].includes(e.pf)&&['Auto','Covered','Excluded'].includes(e.esi)&&['pt','lwf','gratuity','bonus'].every(k=>typeof e[k]==='boolean')&&(e.bonusMode===undefined||e.bonusMode===legacyGrossBonus||bonusChoices.includes(e.bonusMode))&&(e.bonusMode!=='Enter annual provision'||number(e.bonusAnnual));
  if(!data||data.version!==1||!config(data.config)||!Array.isArray(data.people)||!Array.isArray(data.records)||!data.people.every(employee))fail();
  const ids=new Set(data.people.map(e=>e.id));
  if(ids.size!==data.people.length||new Set(data.people.map(e=>e.code.toLowerCase())).size!==ids.size)fail();
@@ -970,6 +1015,9 @@ app.addEventListener('submit',ev=>{
   delete e.leaveAnnual;
   e.leaveDays=profile.leaveDays;
    e.allowanceAmounts=profile.allowanceAmounts;
+  e.salaryPolicy=profile.salaryPolicy;
+  e.hraApplicable=profile.hraApplicable;
+  if(old&&old.salaryPolicy!=='standard'&&e.salaryPolicy==='standard'&&!confirm('Apply this prospective salary revision? Confirm the revised salary terms have been agreed, HRA and conveyance are genuine, and PF eligibility has been checked. Saved monthly records will remain unchanged.'))return;
   delete e.basic;
   for(const k of ['pt','lwf','gratuity'])e[k]=f.elements[k].checked;
   Object.assign(e,readBonusChoice(f));
