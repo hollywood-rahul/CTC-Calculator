@@ -10,7 +10,7 @@ const hraOnlyRates=rate=>allowances.map((_,index)=>index===1?rate:0);
 const defaultAllowancePercentages={hra:30,conveyance:5,meal:5,responsibility:5};
 const allowanceKeys=['hra','conveyance','meal','responsibility'];
 const allowanceLabels={hra:'HRA',conveyance:'Conveyance allowance',meal:'Meal allowance',responsibility:'Responsibility allowance'};
-const defaultConfig={allowancePercentages:{...defaultAllowancePercentages},rates:hraOnlyRates(standardHraRate),hraSplitVersion:2,allowanceSplitVersion:3,bonusBudgetUsesWages:true,alignBasicToWageTest:true,separateMonthlyBonusOverride:true,caps:[150,400,350,300,0],minWage:12500,otHours:208,otMultiplier:2,pfCap:25000,pfEmployee:12,pfEmployer:12,edli:.5,pfAdmin:.5,esiCap:21000,esiEmployee:.75,esiEmployer:3.25,esiDailyExempt:176,excludedShare:50,bonusLimit:21000,bonusFloor:7000,bonusRate:100/12,gratuityDays:15,gratuityDivisor:26,lwfEmployee:3,lwfEmployer:30,ptLimits:[20000,30000,50000,100000],ptRates:[100,140,170,208],gst:18,gstRecovery:100};
+const defaultConfig={auditVersion:12,allowancePercentages:{...defaultAllowancePercentages},rates:hraOnlyRates(standardHraRate),hraSplitVersion:2,allowanceSplitVersion:3,bonusBudgetUsesWages:true,alignBasicToWageTest:true,separateMonthlyBonusOverride:true,caps:[150,400,350,300,0],minWage:12500,otHours:208,otMultiplier:2,pfCap:25000,pfEmployee:12,pfEmployer:12,edli:.5,pfAdmin:.5,esiCap:21000,esiEmployee:.75,esiEmployer:3.25,esiDailyExempt:176,excludedShare:50,bonusLimit:21000,bonusFloor:7000,bonusRate:100/12,gratuityDays:15,gratuityDivisor:26,lwfEmployee:3,lwfEmployer:30,ptLimits:[20000,30000,50000,100000],ptRates:[100,140,170,208],gst:18,gstRecovery:100};
 const employeeDefaults={id:'',code:'',name:'',store:'',role:'',basic:0,pf:'Capped',esi:'Auto',pt:true,lwf:true,gratuity:true,bonus:true,agencyFee:0,relief:0,kind:'Employee'};
 const legacyGrossBonus='Company budget · one month of gross';
 const companyGrossBonus='Company budget · wages after HRA exclusion';
@@ -161,6 +161,11 @@ function fixedSalary(e,c){
  return amounts;
 }
 const fixedGross=(e,c)=>rnd(total(fixedSalary(e,c)));
+function ptSchedule(c,m){
+ const currentDefault=c.ptLimits.every((v,i)=>v===defaultConfig.ptLimits[i])&&c.ptRates.every((v,i)=>v===defaultConfig.ptRates[i]);
+ return c.auditVersion===12&&currentDefault&&m<'2026-10'
+  ?{limits:[10000,15000,25000,40000],rates:[110,130,150,200]}:{limits:c.ptLimits,rates:c.ptRates};
+}
 function monthlyDefaults(m){return {paid:days(m),esiDays:days(m),ot:0,other:0,bonusCash:0,tds:0,deductions:0,reimburse:0,oneOff:0,awards:[0,0,0,0,0],esiOverride:null,bonusOverride:null,reviewed:false}}
 function calculate(e,p,c,m,fixed=fixedSalary(e,c)){
  const grossFixed=rnd(total(fixed));
@@ -192,8 +197,8 @@ function calculate(e,p,c,m,fixed=fixedSalary(e,c)){
  const esiDays=p.esiDays;
  const esi=ew>c.esiDailyExempt*p.esiDays?ceil(ew*c.esiEmployee/100):0, erEsi=ceil(ew*c.esiEmployer/100);
  const gross=rnd(grossEarned+incentive+ot+p.other+p.bonusCash);
- const slab=c.ptLimits.findIndex(x=>gross<=x);
- const pt=e.pt?(slab===0?0:c.ptRates[slab<0?3:slab-1]):0;
+ const pts=ptSchedule(c,m),slab=pts.limits.findIndex(x=>gross<=x);
+ const pt=e.pt?(slab===0?0:pts.rates[slab<0?3:slab-1]):0;
  const lwf=e.lwf&&['06','12'].includes(m.slice(-2))?c.lwfEmployee:0;
  const take=rnd(gross-pf-esi-pt-lwf-p.tds-p.deductions);
  const bonusMode=bonusSelection(e);
@@ -235,19 +240,19 @@ function calculate(e,p,c,m,fixed=fixedSalary(e,c)){
  const agency=rnd(gross*e.agencyFee/100);
  const feeGst=rnd(e.agencyFee>0?(gross+erPf+edli+admin+erEsi+(lwf?c.lwfEmployer:0)+p.reimburse+bonus+gratuity-p.bonusCash+agency)*c.gst/100*(1-c.gstRecovery/100):0);
  const company=rnd(ctc+agency+feeGst+e.relief+p.reimburse+p.oneOff);
- return {leave,leaveAnnual,leaveDays,modern,verifiedConveyance,excludedFixed,covered,esiStatus,esiCap:c.esiCap,esiWage:ew,esiDays,esiDailyExempt:c.esiDailyExempt,esiDailyExempted:covered&&esiDays>0&&ew<=c.esiDailyExempt*esiDays,responsibilityEarned:earned[4],bonusMode,annualBonus,bonusBudgetBase,bonusBudgetLabel,bonusWage,bonusCeiling:Math.max(applicableMin,c.bonusFloor),bonusEligible:regularWage<=c.bonusLimit,fixed,grossFixed,grossEarned,fixedIncluded,exclusionThreshold:c.excludedShare,regularWage,statutoryWage,gross,incentive,ot,pf,pfWage:pfBase(statutoryWage),erPf,edli,admin,esi,erEsi,pt,lwf,take,ctc,ctcParts,fixedCtc:rnd(fixedCtc),annual:rnd(fixedCtc*12),company,bonus,gratuity,erCosts,agency,feeGst,cash:rnd(take+p.reimburse),warnings:[annualBonus==null&&['Pending review','Enter annual provision'].includes(bonusMode)?'Bonus provision is pending review. Confirm before finalising payroll.':'',zoneAWages.slice(1).some(rate=>rate.option===e.wageStructure)?'Zone A reference rate selected. Verify the wage schedule for this employee’s role.':'',datedWageFloorExpired(e,m,c)?'This wage preset is outside its effective period. Set the rates for this payroll month.':'',fixedIncluded<applicableMin?'Check the entered minimum wage against included fixed wages.':'',modern&&fixed[5]>0&&!verifiedConveyance?'Conveyance is included in statutory wages until its exclusion is verified.':'',modern&&e.esi==='Excluded'&&regularWage<=c.esiCap?'ESI manually excluded despite wages within the ceiling. Confirm lawful exclusion before payroll.':'',modern&&e.esi==='Covered'&&regularWage>c.esiCap&&!continued?'ESI retained above the entry ceiling. Confirm contribution-period continuation or other lawful coverage.':'',modern&&covered&&ew>0&&p.esiDays<=0?'Enter the correct ESI wage days to determine the daily-wage exemption.':'',modern&&p.responsibilityDays!=null&&p.responsibilityDays>p.paid?'Responsibility days cannot exceed paid days. Review before saving.':'',pf+esi+pt+lwf+p.tds+p.deductions>statutoryWage/2?'Review deductions against the modeled wage limit.':'',take<0?'Take-home is negative. Review payroll inputs.':''].filter(Boolean)};
+ return {leave,leaveAnnual,leaveDays,modern,verifiedConveyance,excludedFixed,covered,esiStatus,esiCap:c.esiCap,esiWage:ew,esiDays,esiDailyExempt:c.esiDailyExempt,esiDailyExempted:covered&&esiDays>0&&ew<=c.esiDailyExempt*esiDays,responsibilityEarned:earned[4],bonusMode,annualBonus,bonusBudgetBase,bonusBudgetLabel,bonusWage,bonusCeiling:Math.max(applicableMin,c.bonusFloor),bonusEligible:regularWage<=c.bonusLimit,fixed,grossFixed,grossEarned,fixedIncluded,exclusionThreshold:c.excludedShare,regularWage,statutoryWage,gross,incentive,ot,pf,pfWage:pfBase(statutoryWage),erPf,edli,admin,esi,erEsi,pt,lwf,take,ctc,ctcParts,fixedCtc:rnd(fixedCtc),annual:rnd(fixedCtc*12),company,bonus,gratuity,erCosts,agency,feeGst,cash:rnd(take+p.reimburse),warnings:[annualBonus==null&&['Pending review','Enter annual provision'].includes(bonusMode)?'Bonus provision is pending review. Confirm before finalising payroll.':'',zoneAWages.slice(1).some(rate=>rate.option===e.wageStructure)?'Zone A reference rate selected. Verify the wage schedule for this employee’s role.':'',datedWageFloorExpired(e,m,c)?'This wage preset is outside its effective period. Set the rates for this payroll month.':'',fixedIncluded<applicableMin?'Check the entered minimum wage against included fixed wages.':'',c.auditVersion===12&&employeeWageFloor(e,c)>0&&fixed[0]<employeeWageFloor(e,c)?'Basic Pay is below the selected wage floor; adjust the employee profile.':'',c.auditVersion!==12&&modern&&fixed[5]>0&&!verifiedConveyance?'Conveyance is included in statutory wages until its exclusion is verified.':'',c.auditVersion===12&&bonusMode==='Not applicable'&&regularWage<=c.bonusLimit?'Bonus marked not applicable; confirm statutory eligibility before payroll.':'',modern&&e.esi==='Excluded'&&regularWage<=c.esiCap?'ESI manually excluded despite wages within the ceiling. Confirm lawful exclusion before payroll.':'',modern&&e.esi==='Covered'&&regularWage>c.esiCap&&!continued?'ESI retained above the entry ceiling. Confirm contribution-period continuation or other lawful coverage.':'',modern&&covered&&ew>0&&p.esiDays<=0?'Enter the correct ESI wage days to determine the daily-wage exemption.':'',modern&&p.responsibilityDays!=null&&p.responsibilityDays>p.paid?'Responsibility days cannot exceed paid days. Review before saving.':'',pf+esi+pt+lwf+p.tds+p.deductions>statutoryWage/2?'Review deductions against the modeled wage limit.':'',take<0?'Take-home is negative. Review payroll inputs.':''].filter(Boolean)};
 }
 function seed(){
- const month='2027-01';
+ const month=isoMonth();
  const employee={...employeeDefaults,esi:'Covered',id:'demo',code:'DEMO',name:'Sample employee',store:'SL',role:'Store executive',gross:18920,agencyFee:6,relief:1600,kind:'Sample'};
  const inputs={...monthlyDefaults(month),esiDays:Math.min(26,days(month)),ot:15,awards:[150,400,175,300,0]};
- return {version:1,config:snapshot(defaultConfig),people:[employee],records:[{id:'demo',month,employee:{...employee,basic:13420,gross:undefined},inputs,config:{...snapshot(defaultConfig),rates:[...oldDefaultRates],allowanceSplitVersion:undefined,allowancePercentages:undefined},updated:null}]};
+ return {version:1,config:snapshot(defaultConfig),people:[employee],records:[{id:'demo',month,employee:{...employee,basic:13420,gross:undefined},inputs,config:{...snapshot(defaultConfig),rates:[...oldDefaultRates],allowanceSplitVersion:undefined,allowancePercentages:undefined,auditVersion:undefined},updated:null}]};
 }
 const models=[['minWage','Fallback monthly wage benchmark (₹) (profiles without a verified rate)',1],['otHours','Normal monthly hours for OT',1],['otMultiplier','Overtime multiplier',2],['pfCap','PF contribution wage ceiling (₹)',1],['pfEmployee','Employee PF (%)',0,100],['pfEmployer','Employer PF (%)',0,99],['edli','EDLI (%)',0,100],['pfAdmin','PF administration (%)',0,100],['esiCap','ESI entry ceiling (₹)',1],['esiEmployee','Employee ESI (%)',0,100],['esiEmployer','Employer ESI (%)',0,100],['esiDailyExempt','ESI daily exemption benchmark (₹)',0],['excludedShare','Wage exclusion threshold (%)',0,100],['bonusLimit','Bonus eligibility benchmark (₹)',1],['bonusFloor','Bonus calculation benchmark (₹)',1],['bonusRate','Bonus provision rate (%)',0,100],['gratuityDays','Long-term service days per year',0],['gratuityDivisor','Long-term service wage divisor',1],['lwfEmployee','Employee LWF per half-year (₹)',0],['lwfEmployer','Employer LWF per half-year (₹)',0],['gst','Agency GST (%)',0,100],['gstRecovery','Recoverable share of GST (%)',0,100]];
 let storageIssue='';
 let state;
 try{const raw=localStorage.getItem(KEY);state=raw?applyAllowanceStructure(validateBackup(JSON.parse(raw))):seed();}catch{state=seed();storageIssue='Saved payroll could not be read. Restore a backup before making changes.';}
-let activeMonth='2027-01', view='salary', selected='', query='', extraSettings=false;
+let activeMonth=isoMonth(), view='salary', selected='', query='';
 const app=document.querySelector('#app'), status=document.querySelector('#status');
 function say(message){status.textContent=message}
 if(storageIssue)say(storageIssue);
@@ -263,27 +268,30 @@ const select=(name,label,items,value,display=x=>x)=>'<label>'+label+'<select nam
 const check=(name,label,value)=>'<label><input type="checkbox" name="'+name+'"'+(value?' checked':'')+'> '+label+'</label>';
 const metric=(label,value)=>'<div class="metric"><small>'+label+'</small><strong>'+cash(value)+'</strong></div>';
 const line=(label,value)=>'<div><dt>'+label+'</dt><dd>'+cash(value)+'</dd></div>';
-function takeHomeBreakdown(x,p,c){
- const deductions=x.pf+x.esi+x.pt+x.lwf+p.tds+p.deductions;
- const pfLabel='Employee PF'+(x.pfWage?' ('+cash(x.pfWage)+' × '+c.pfEmployee+'%)':'');
- return '<section><h3>How take-home is calculated</h3><dl>'+
- line('Earned fixed salary',x.grossEarned)+
+function takeHomeBreakdown(x,p,c,compact=false){
+ const deductions=rnd(x.pf+x.esi+x.pt+x.lwf+p.tds+p.deductions);
+ const pfLabel='Employee PF'+(!compact&&x.pfWage?' ('+cash(x.pfWage)+' × '+c.pfEmployee+'%)':'');
+ return '<section><h3>Take-home pay</h3><dl>'+
+ (!compact||x.grossEarned!==x.gross?line('Earned fixed salary',x.grossEarned):'')+
  (x.incentive?line('Incentives',x.incentive):'')+(x.ot?line('Overtime',x.ot):'')+
  (p.other?line('Other earnings',p.other):'')+(p.bonusCash?line('Statutory bonus paid',p.bonusCash):'')+
- line('<strong>Gross cash earnings</strong>',x.gross)+
- line(pfLabel,x.pf)+line('Employee ESI'+(x.covered?' ('+cash(x.esiWage)+' × '+c.esiEmployee+'%)':''),x.esi)+line('Professional tax',x.pt)+line('Welfare fund',x.lwf)+
- line('TDS',p.tds)+line('Other deductions',p.deductions)+
+ line('Gross cash earnings',x.gross)+
+ line(pfLabel,x.pf)+line('Employee ESI',x.esi)+line('Professional tax',x.pt)+
+ (!compact||x.lwf?line('Welfare fund',x.lwf):'')+
+ (!compact||p.tds?line('TDS',p.tds):'')+(!compact||p.deductions?line('Other deductions',p.deductions):'')+
  line('<strong>Total deductions</strong>',deductions)+
- line('<strong>Take-home (gross cash earnings less deductions)</strong>',x.take)+
- (p.reimburse?line('Reimbursements',p.reimburse)+line('<strong>Total cash payable</strong>',x.cash):'')+'</dl>'+esiBreakdown(x,c)+'</section>';
+ line('<strong>Net take-home</strong>',x.take)+
+ (p.reimburse?line('Reimbursements',p.reimburse)+line('<strong>Total cash payable</strong>',x.cash):'')+'</dl>'+
+ (compact?'':esiBreakdown(x,c))+'</section>';
 }
-function esiBreakdown(x,c){
- return '<section><h3>ESI coverage and calculation</h3><p><strong>'+x.esiStatus+'</strong> · Entry ceiling '+cash(x.esiCap)+'</p><dl>'+
-  line('Fixed statutory wages for ESI eligibility',rnd(x.regularWage))+
-  line('Actual contribution wage'+(x.covered&&Math.abs(x.esiWage-x.statutoryWage)>.01?' (verified override)':''),x.esiWage)+
-  line('Employee ESI · '+c.esiEmployee+'%',x.esi)+line('Employer ESI · '+c.esiEmployer+'%',x.erEsi)+'</dl>'+
-  (x.esiDailyExempted?'<p class="muted">Employee share exempt: average daily wages do not exceed '+cash(x.esiDailyExempt)+'. Employer share remains payable.</p>':'')+
-  '<p class="muted">Eligibility uses statutory wages, not gross pay. Confirm continuation to the end of the contribution period if wages rise above the ceiling. Contributions on covered wages are not capped at the entry threshold.</p></section>';
+function esiBreakdown(x,c,compact=false){
+ return '<section class="esi-section"><h3>ESI coverage &amp; contribution</h3>'+
+ '<p class="esi-status"><strong>'+html(x.esiStatus)+'</strong><br><small>Entry ceiling '+cash(x.esiCap)+'</small></p><dl>'+
+ line('Statutory wage for eligibility',rnd(x.regularWage))+
+ line('Contribution wage'+(x.covered&&Math.abs(x.esiWage-x.statutoryWage)>.01?' (override)':''),x.esiWage)+
+ line('Employee · '+c.esiEmployee+'%',x.esi)+line('Employer · '+c.esiEmployer+'%',x.erEsi)+'</dl>'+
+ (x.esiDailyExempted?'<small>Employee daily-wage exemption applies; employer share remains payable.</small>':'')+
+ (compact?'<small>Coverage is based on statutory wages, not gross.</small>':'<p class="muted">Eligibility uses statutory wages, not gross pay. Confirm continued coverage for the rest of the contribution period if wages rise above the ceiling.</p>')+'</section>';
 }
 const fixedCtcSubtotal='Fixed CTC before gratuity';
 const finalFixedCtc='Final Fixed CTC';
@@ -301,12 +309,12 @@ function ctcBreakdown(x){
  const rows=fixedCtcRows(x);
  const wageDetails='<details><summary>Fixed wage basis and allowance treatment</summary><p>Basic Pay, DA or retaining allowance, and fixed cash skill, responsibility, meal and other fixed allowances count in this model. Conveyance stays included until verified as qualifying conveyance. HRA and verified qualifying conveyance are initially excluded from the statutory wage base (including ESI). Final gratuity uses eligible last-drawn wages. The model applies the '+x.exclusionThreshold+'% exclusion test before calculating the final wage base.</p><dl>'+
  line('Fixed gross salary',x.grossFixed)+line('HRA initially excluded',x.fixed[2])+(x.verifiedConveyance?line('Qualifying conveyance initially excluded',x.fixed[5]):'')+line('Included wages before add-back',x.fixedIncluded)+line('Excess exclusions added back',rnd(x.regularWage-x.fixedIncluded))+line('<strong>Modelled fixed wages</strong>',x.regularWage)+'</dl></details>';
- return '<section><h3>How fixed CTC is calculated</h3>'+wageDetails+'<div class="table"><table class="salary-breakdown"><thead><tr><th scope="col">Component and monthly calculation</th><th scope="col" class="num">Monthly</th><th scope="col" class="num">Yearly</th></tr></thead><tbody>'+
+ return '<section><h3>Monthly &amp; annual CTC</h3><div class="table"><table class="salary-breakdown"><thead><tr><th scope="col">Component and monthly calculation</th><th scope="col" class="num">Monthly</th><th scope="col" class="num">Yearly</th></tr></thead><tbody>'+
  rows.map(([name,basis,monthly,yearly])=>'<tr'+([fixedCtcSubtotal,'Total including leave before gratuity',finalFixedCtc].includes(name)?' style="font-weight:700;background:#eef3ed"':'')+'><th scope="row">'+name+'<br><small>'+basis+'</small></th><td class="num">'+cash(rnd(monthly))+'</td><td class="num">'+cash(yearly??rnd(monthly*12))+'</td></tr>').join('')+
- '</tbody></table></div><p class="muted">Yearly estimates use 12 months of fixed pay. Provisions are annualised before rounding. Overtime, incentives, agency charges and backup staffing are separate.</p></section>';
+ '</tbody></table></div>'+wageDetails+'<small>Annual figures use unrounded monthly provisions × 12. Variable earnings and agency costs are separate.</small></section>';
 }
 function salaryBreakdown(parts,gross,format=whole.format){
- const rows=parts.map((value,i)=>[i===0?'Basic Pay':allowances[i-1],value]);
+ const rows=[0,2,5,6,4,1,3,7].filter(i=>[0,2,5,6,4].includes(i)||parts[i]!==0).map(i=>[i===0?'Basic Pay':allowances[i-1],parts[i]]);
  rows.push(['Fixed monthly gross',gross]);
  return '<div class="table"><table class="salary-breakdown"><thead><tr><th scope="col">Salary component</th><th scope="col" class="num">Amount</th><th scope="col" class="num">% of gross</th></tr></thead><tbody>'+
  rows.map(([label,value],i)=>{
@@ -347,50 +355,69 @@ function peopleView(){
 }
 function employeeView(){
  const e=state.people.find(x=>x.id===selected)||{...employeeDefaults,bonusMode:companyGrossBonus};
- const details=field('name','Employee name',e.name,{type:'text'})+
-  field('code','Employee code',e.code,{type:'text'})+
+ const calculator=view==='salary'||view==='ctc',initialMode=view==='ctc'?'Monthly CTC':'Monthly gross';
+ const details=field('name','Employee name',e.name,{type:'text',required:!calculator})+
+  field('code','Employee code',e.code,{type:'text',required:!calculator})+
   field('store','Store / location',e.store,{type:'text',required:false})+
   field('role','Role',e.role,{type:'text',required:false});
- const calculator=view==='salary'||view==='ctc';
- const initialMode=view==='ctc'?'Monthly CTC':'Monthly gross';
- const salary=select('salaryMode','Enter salary as',Object.keys(salaryEntryModes),initialMode)+
-  field('gross','<span id=salaryAmountLabel>Monthly Gross Salary (₹)</span>',e.id?Math.round(fixedGross(e,state.config)):calculator?25000:'',{min:1,max:100000000,step:1,cls:'basic'});
+ const salary=select('salaryMode','Calculate from',Object.keys(salaryEntryModes),initialMode)+
+  field('gross','<span id="salaryAmountLabel">Monthly gross (₹)</span>',e.id?Math.round(fixedGross(e,state.config)):calculator?25000:'',{min:1,max:100000000,step:1,cls:'basic'});
  const selectedStructure=e.wageStructure===legacyZoneA?zoneAWages[0].option:e.wageStructure??percentageSplit;
  const availableStructures=selectedStructure===retiredZoneB?[...wageStructures,retiredZoneB]:wageStructures;
  const structure=select('wageStructure','Basic Pay structure',availableStructures,selectedStructure,option=>
-  Object.hasOwn(wbWageFloors,option)?option.replace(' · Jul–Dec 2026','')+' · '+whole.format(employeeWageFloor({wageStructure:option},state.config))+'/month':option)+
+  option===percentageSplit?'Automatic percentage split':Object.hasOwn(wbWageFloors,option)?option.replace(' · Jul–Dec 2026','')+' · '+whole.format(employeeWageFloor({wageStructure:option},state.config))+'/month':option)+
   field('customFloor','Verified monthly rate (₹)',e.customFloor,{min:1,max:100000000,step:1,required:false});
  const a=allowanceAmounts(e,state.config),rates=state.config.allowancePercentages;
- const allowanceField=k=>field(k+'Amount',allowanceLabels[k]+' (₹/month; auto '+rates[k]+'% of gross)',a[k],{max:100000000,step:1,required:false});
- const allowanceInput=allowanceField('hra')+allowanceField('conveyance')+
-  check('conveyanceVerified','Verified qualifying conveyance allowance',a.conveyanceVerified)+
-  allowanceField('meal')+
-  select('responsibilityEnabled','Responsibility allowance applicable (e.g. assigned store keys)?',['No','Yes'],a.responsibilityEnabled?'Yes':'No')+
+ const allowanceField=k=>{
+  const manual=a[k]!==null;
+  return '<div class="allowance-row" data-allowance="'+k+'"'+(k==='responsibility'&&!a.responsibilityEnabled?' hidden':'')+'>'+
+   '<label class="allowance-value">'+allowanceLabels[k]+' <small class="auto-rate" id="'+k+'RateLabel">'+rates[k]+'% of gross</small>'+
+   '<input name="'+k+'Amount" aria-label="'+allowanceLabels[k]+' amount (₹/month)" type="number" min="0" max="100000000" step="1" value="'+html(a[k]??'')+'"'+(manual?'':' readonly')+'></label>'+
+   '<label class="override-toggle"><input type="checkbox" name="'+k+'Manual"'+(manual?' checked':'')+'> Override</label></div>';
+ };
+ const allowanceInput=allowanceField('hra')+allowanceField('conveyance')+allowanceField('meal')+
+  select('responsibilityEnabled','Responsibility allowance (assigned store keys)?',['No','Yes'],a.responsibilityEnabled?'Yes':'No',v=>v==='Yes'?'Yes — applicable':'No — not applicable')+
   allowanceField('responsibility');
- const bonus=select('bonusMode','Include in CTC',bonusChoices,bonusSelection(e))+
-  field('bonusAnnual','Confirmed annual bonus amount (₹)',e.bonusAnnual,{required:false});
- const coverage=select('pf','PF basis',['Capped','Full','Excluded'],e.pf)+select('esi','ESI coverage',['Auto','Covered','Excluded'],e.esi,mode=>({Auto:'Automatic · statutory wage ceiling',Covered:'Confirmed covered / continuing period',Excluded:'Verified excluded'})[mode])+
-  field('agencyFee','Agency fee (% of gross, if applicable)',e.agencyFee,{max:100,required:false})+field('relief','Backup staffing (₹/month, if applicable)',e.relief,{required:false});
- const benefits=[['pt','Professional tax'],['lwf','Labour welfare fund'],['gratuity','Long-term service provision']].map(([k,l])=>check(k,l,e[k])).join('');
- app.innerHTML='<div class="employee-screen"><div class="bar"><div><h1>'+(calculator?(view==='ctc'?'CTC Calculator':'Salary Calculator'):e.id?'Edit employee':'Add employee')+'</h1>'+
-  (e.id?'<div class="muted">'+html(e.name)+' · '+html(e.code)+'</div>':'')+'</div><div class="actions">'+button('people','Back to employees')+
-  button('printSalary','Print A4')+button('salaryExcel','Download Excel')+'<button type="submit" form="employeeForm" class="primary">Save employee</button></div></div>'+
-  '<form id="employeeForm" class="employee-inputs"><article><h2 class="form-heading">Employee details</h2><div class="grid">'+details+'</div></article>'+
-  '<article><h2 class="form-heading">Salary input</h2><div class="grid">'+salary+structure+field('leaveDays','Annual leave days (gross pay basis)',e.leaveDays??14,{min:0,max:365,step:1})+'</div>'+zoneAWageTable()+'<small>For a wage-floor structure, enter gross, take-home or CTC. Basic Pay starts at the selected wage floor and rises to the modelled 50% wage floor where needed. Automatic allowances use the configured percentages of gross pay. Basic Pay is the balance. Automatic allowances are reduced if needed to protect the selected wage floor or fallback Basic Pay benchmark.</small></article>'+
-   '<article><h2 class="form-heading">Salary allowances</h2><div class="grid">'+allowanceInput+'</div><small>Leave an allowance blank to use its automatic amount (shown in the field and salary breakup). Type a rupee amount to override it; zero means not applicable. Percentages are editable in Settings. Allowances form part of fixed gross, not additions to it. Switching responsibility off here reallocates the entered gross; change gross separately if the contractual salary changes. For an employee who hands over keys during a month, enter only eligible responsibility days in payroll; this reduces that month’s earned salary without redistributing the allowance. Only use the conveyance exclusion when legally verified.</small></article>'+
-  '<article><h2 class="form-heading">Bonus budget and payout</h2><div class="grid">'+bonus+'</div><small>Choose one month of Basic Pay, Gross Salary or modelled wages as the annual company bonus budget. Choose Enter annual provision to use a confirmed amount in CTC.</small></article>'+
-  '<details id="coverageOptions" open><summary>Payroll coverage and optional costs</summary><div class="grid">'+coverage+'</div><div class="grid">'+benefits+'</div><div id="pfComparison"></div></details></form>'+
-  '<div id="employeePreview" class="employee-calculations"></div></div>';
- if(calculator){const form=document.querySelector('#employeeForm');const details=form.querySelector('article');details.style.display='none';details.querySelectorAll('input').forEach(input=>input.required=false);form.querySelector('#coverageOptions').open=true;document.querySelector('button[form=employeeForm]').style.display='none';form.classList.add('calculator-inputs');}
+ const bonus=select('bonusMode','Annual bonus basis',bonusChoices,bonusSelection(e),v=>({
+  [companyGrossBonus]:'One month of statutory wage estimate',[basicBudgetBonus]:'One month of Basic Pay',[grossBudgetBonus]:'One month of Gross Salary',
+  'Use configured rate':'Configured statutory rate','Enter annual provision':'Enter annual amount','Not applicable':'Not included','Pending review':'Pending review'})[v]??v)+
+  field('bonusAnnual','Confirmed annual bonus (₹)',e.bonusAnnual,{required:false});
+ const mandatoryCoverage=select('pf','PF contribution basis',['Capped','Full','Excluded'],e.pf)+
+  select('esi','ESI coverage',['Auto','Covered','Excluded'],e.esi,mode=>({Auto:'Automatic · statutory wage ceiling',Covered:'Confirmed covered / continuing',Excluded:'Verified excluded'})[mode]);
+ const benefits=[['pt','Professional tax'],['lwf','Labour welfare fund'],['gratuity','Gratuity']].map(([k,l])=>check(k,l,e[k])).join('');
+ const other=check('conveyanceVerified','Conveyance is verified for statutory wage exclusion',a.conveyanceVerified)+
+  field('agencyFee','Agency fee (% of gross)',e.agencyFee,{max:100,required:false})+
+  field('relief','Backup staffing (₹/month)',e.relief,{required:false});
+ const exp=calculator?'':'<article class="input-card"><h2 class="form-heading">Employee details</h2><div class="grid employee-id">'+details+'</div></article>';
+ const hiddenEmployee=calculator?'<div hidden>'+details+'</div>':'';
+ const title=calculator?(view==='ctc'?'CTC Calculator':'Salary Calculator'):e.id?'Edit employee':'Add employee';
+ app.innerHTML='<div class="employee-screen"><div class="bar screen-heading"><div><h1>'+title+'</h1>'+
+  (e.id?'<small>'+html(e.name)+' · '+html(e.code)+'</small>':'')+'</div><div class="actions">'+
+  (calculator?'':button('people','Back to employees'))+button('printSalary','Print')+button('salaryExcel','Excel')+
+  (calculator?'':'<button type="submit" form="employeeForm" class="primary">Save employee</button>')+'</div></div>'+
+  '<div class="calculator-workspace"><form id="employeeForm" class="employee-inputs">'+hiddenEmployee+exp+
+  '<article class="input-card"><h2 class="form-heading">Salary setup</h2><div class="grid salary-controls">'+salary+structure+
+  '<div class="input-pair">'+field('calcMonth','Payroll month',activeMonth,{type:'month'})+
+  field('leaveDays','Annual leave days',e.leaveDays??14,{min:0,max:365,step:1})+'</div></div>'+
+  '<small>Leave uses gross pay ÷ 26 × leave days.</small>'+zoneAWageTable()+'</article>'+
+  '<article class="input-card"><h2 class="form-heading">Allowances <small>₹ / month</small></h2><div class="allowances-controls">'+allowanceInput+'</div>'+
+  '<small>Calculated from gross. Override only if needed. The wage floor takes priority.</small></article>'+
+  '<article class="input-card"><h2 class="form-heading">Bonus &amp; coverage</h2><div class="grid salary-controls">'+bonus+mandatoryCoverage+'</div>'+
+  '<details id="coverageOptions"><summary>Other payroll options</summary><div class="grid">'+other+'</div><div class="check-list">'+benefits+'</div>'+
+  '<small>Use a verified exclusion or continuation setting. Responsibility days can be adjusted in monthly payroll.</small></details></article>'+
+  '</form><div class="results-column"><div id="employeePreview" class="employee-calculations" aria-live="polite"></div><div id="pfComparison" class="comparison-panel"></div></div></div></div>';
  employeePreview();
 }
 function bonusComparison(x){
- const minimum=x.bonusMode==='Not applicable'?'Marked not applicable':!x.bonusEligible?'Above configured eligibility threshold':
-  cash(rnd(Math.max(100,x.bonusWage)))+'<br><small>'+cash(x.bonusWage)+' × 12 × 8⅓%</small>';
- return '<section><h3>Bonus budget and statutory check</h3><div class="table"><table class="bonus-compare"><thead><tr><th>Basis</th><th class="num">Annual amount</th></tr></thead><tbody>'+
-  '<tr><td>Company budget · 12 equal salary months<br><small>'+cash(x.bonusBudgetBase/12)+' per month at 8⅓% of '+x.bonusBudgetLabel+'</small></td><td class="num">'+cash(x.bonusBudgetBase)+'</td></tr>'+
-  '<tr><td>Estimated statutory minimum · full-year model<br><small>HRA and verified qualifying conveyance initially excluded. Modelled wages after any add-back '+cash(x.regularWage)+' · configured monthly calculation ceiling '+cash(x.bonusCeiling)+'</small></td><td class="num">'+minimum+'</td></tr>'+
-  '</tbody></table></div><p class="muted">Verify the modelled add-back, statutory limits and actual eligible wages earned before final payout. The selected provision is shown in CTC.</p></section>';
+ const selected=x.ctcParts.find(row=>/bonus/i.test(row[0]));
+ const provision=selected?rnd(selected[2]*12):0;
+ const estimatedMinimum=x.bonusEligible?rnd(Math.max(100,x.bonusWage)):0;
+ const minimum=x.bonusEligible?cash(estimatedMinimum):'Above configured eligibility threshold';
+ return '<section><h3>Bonus eligibility check</h3><dl>'+
+ line('Selected annual provision',provision)+
+ '<div><dt>Estimated statutory minimum (full year)</dt><dd>'+minimum+'</dd></div></dl>'+
+ (x.bonusEligible&&provision<estimatedMinimum?'<p class="muted"><strong>Review:</strong> selected provision is below the modelled annual minimum.</p>':'')+
+ '<small>Verify actual service, applicable limits and statutory minimum at payout.</small></section>';
 }
 function employeePreview(){
  const f=document.querySelector('#employeeForm');
@@ -400,22 +427,14 @@ function employeePreview(){
  const basicOption=Array.from(f.elements.salaryMode.options||[]).find(o=>o.value==='Monthly basic');
  if(basicOption)basicOption.disabled=structure!==percentageSplit;
  const custom=f.elements.customFloor;
- if(custom){custom.disabled=structure!==customWageFloor;custom.required=!custom.disabled;}
+ if(custom){custom.disabled=structure!==customWageFloor;custom.required=!custom.disabled;custom.closest('label').hidden=custom.disabled;}
  const responsibility=f.elements.responsibilityAmount;
+ const enabled=f.elements.responsibilityEnabled?.value==='Yes';
  if(responsibility){
-  const enabled=f.elements.responsibilityEnabled.value==='Yes';
   responsibility.disabled=!enabled;
-  responsibility.closest('label').hidden=!enabled;
+  responsibility.closest('.allowance-row').hidden=!enabled;
+  if(f.elements.responsibilityManual)f.elements.responsibilityManual.disabled=!enabled;
  }
- const issue=salaryStructureIssue(f);
- const gross=resolveSalaryGross(f);
- const previewFixed=gross?fixedSalary(employeePayProfile(f,gross),state.config):null;
- const indices={hra:2,conveyance:5,meal:6,responsibility:4};
- for(const k of allowanceKeys){
-  const input=f.elements[k+'Amount'];
-  if(input)input.placeholder=previewFixed?String(previewFixed[indices[k]]):'Auto';
- }
- document.querySelector('#salaryAmountLabel').textContent=mode.label;
  const bonusAmount=f.elements.bonusAnnual;
  if(bonusAmount){
   const show=f.elements.bonusMode?.value==='Enter annual provision';
@@ -423,30 +442,54 @@ function employeePreview(){
   bonusAmount.disabled=!show;
   bonusAmount.required=show;
  }
+ const issue=salaryStructureIssue(f),gross=resolveSalaryGross(f);
+ const profile=employeePayProfile(f,gross||0);
+ const previewFixed=gross?fixedSalary(profile,state.config):null;
+ const indices={hra:2,conveyance:5,meal:6,responsibility:4};
+ for(const k of allowanceKeys){
+  const input=f.elements[k+'Amount'],manual=f.elements[k+'Manual'];
+  if(!input)continue;
+  // Automatic values are shown as real read-only field values, never interpreted as manual inputs.
+  if(manual){
+   input.readOnly=!manual.checked;
+   input.required=manual.checked&&!input.disabled;
+   if(!manual.checked)input.value=previewFixed?String(previewFixed[indices[k]]):'';
+   const label=document.querySelector('#'+k+'RateLabel');
+   if(label)label.textContent=manual.checked?'Manual amount':state.config.allowancePercentages[k]+'% of gross';
+  }else input.placeholder=previewFixed?String(previewFixed[indices[k]]):'Auto';
+ }
+ document.querySelector('#salaryAmountLabel').textContent=mode.label;
  const estimate=renderPfComparison(f,gross);
  const preview=document.querySelector('#employeePreview');
  if(!estimate){
-  const profile=employeePayProfile(f,0);
   const floor=minimumGross(profile,state.config);
-  const message=issue||(entered>0&&floor>0?(mode.key?'The target may be below the minimum achievable for this Basic Pay structure. Increase the target or choose another structure.':'The entered salary cannot be calculated for this Basic Pay structure. Check the minimum gross of '+cash(floor)+'.'):'Enter a valid salary amount to see the calculation.');
-  preview.innerHTML='<h2>Salary calculation</h2><div class="cards">'+metric('Entered '+(mode.name||mode.label),Number.isFinite(entered)?entered:0)+(floor>0?metric('Minimum gross incl. allowances',floor):'')+'<div class="metric">Estimated take-home: —</div><div class="metric">Monthly fixed CTC: —</div>'+'</div><p class="notice" role="alert">'+html(message)+'</p>';
+  const message=issue||(entered>0&&(mode.key||mode.fromBasic)?'Target cannot be achieved with this salary structure. Review the amount or wage floor.':entered>0?'Enter at least '+cash(floor)+' gross for these fixed allowances and the selected wage floor.':'Enter a salary amount to see the calculation.');
+  preview.innerHTML='<div class="result-card empty-result"><h2>Salary calculation</h2><p role="alert">'+html(message)+'</p></div>';
   return;
  }
- const targetNote=mode.key?'<p class="notice">Target '+mode.name+' '+cash(entered)+' · Calculated '+mode.name+' '+cash(estimate[mode.key])+'</p>':'';
- preview.innerHTML='<h2>Salary calculation</h2><div class="cards">'+metric('Fixed monthly gross',gross)+metric('Estimated take-home',estimate.take)+
-  metric('Monthly leave provision ('+estimate.leaveDays+' days/year)',estimate.leave)+metric('Annual leave provision',estimate.leaveAnnual)+metric('Final monthly fixed CTC',estimate.fixedCtc)+metric('Final yearly fixed CTC',estimate.annual)+'</div>'+targetNote+estimate.warnings.map(w=>'<p class="notice">'+html(w)+'</p>').join('')+
-  '<div class="calc-columns"><article><h3>Fixed salary breakup</h3>'+salaryBreakdown(estimate.fixed,gross)+'</article>'+
-  '<article>'+takeHomeBreakdown(estimate,monthlyDefaults(activeMonth),state.config)+'<small>Full month, before overtime, incentives, TDS or other adjustments.</small></article></div>'+
-  '<div class="calc-columns"><article>'+ctcBreakdown(estimate)+'</article><article>'+bonusComparison(estimate)+'</article></div>';
+ const targetNote=mode.key?'<p class="target-note">Requested '+mode.name+' <strong>'+cash(entered)+'</strong> · Calculated <strong>'+cash(estimate[mode.key])+'</strong></p>':'';
+ const warnings=estimate.warnings.length?'<div class="notice compact-notice" role="status"><strong>Review before payroll</strong><ul>'+estimate.warnings.map(w=>'<li>'+html(w)+'</li>').join('')+'</ul></div>':'';
+ const extraCost=profile.agencyFee>0||profile.relief>0?'<p class="target-note">Estimated company cost incl. optional costs: <strong>'+cash(estimate.company)+'</strong> / month</p>':'';
+ preview.innerHTML='<div class="cards result-metrics">'+metric('Fixed monthly gross',gross)+metric('Estimated take-home',estimate.take)+
+  metric('Final monthly fixed CTC',estimate.fixedCtc)+metric('Final yearly fixed CTC',estimate.annual)+'</div>'+targetNote+extraCost+warnings+
+  '<div class="calc-columns"><article class="result-card"><h3>Fixed salary breakup</h3>'+salaryBreakdown(estimate.fixed,gross)+'</article>'+
+  '<article class="result-card">'+takeHomeBreakdown(estimate,monthlyDefaults(activeMonth),state.config,true)+'</article></div>'+
+  '<article class="result-card ctc-card">'+ctcBreakdown(estimate)+'</article>'+
+  '<div class="calc-columns extra-results"><article class="result-card">'+esiBreakdown(estimate,state.config,true)+'</article>'+
+  '<article class="result-card">'+bonusComparison(estimate)+'</article></div>';
 }
 function employeePayProfile(form,gross){
  const get=(key,fallback)=>form.elements[key]?.value??fallback;
  const profile={...employeeDefaults,gross,leaveDays:Number(get('leaveDays',14)),pf:get('pf','Capped'),esi:get('esi','Auto'),agencyFee:Number(get('agencyFee',0)),relief:Number(get('relief',0))};
  for(const key of ['pt','lwf','gratuity'])profile[key]=form.elements[key]?.checked??employeeDefaults[key];
- const allowanceValue=k=>get(k+'Amount','')===''?null:Number(get(k+'Amount',''));
+ const allowanceValue=k=>{
+  const value=get(k+'Amount',''),manual=form.elements[k+'Manual'];
+  if(manual)return manual.checked?(value===''?NaN:Number(value)):null;
+  return value===''?null:Number(value);
+ };
  profile.allowanceAmounts={hra:allowanceValue('hra'),conveyance:allowanceValue('conveyance'),
   conveyanceVerified:form.elements.conveyanceVerified?.checked??false,meal:allowanceValue('meal'),
-  responsibilityEnabled:get('responsibilityEnabled','No')==='Yes',responsibility:allowanceValue('responsibility')};
+  responsibilityEnabled:get('responsibilityEnabled','No')==='Yes',responsibility:get('responsibilityEnabled','No')==='Yes'?allowanceValue('responsibility'):null};
  return {...profile,...readBonusChoice(form),wageStructure:get('wageStructure',percentageSplit),customFloor:get('wageStructure',percentageSplit)===customWageFloor?Number(get('customFloor',0)):0};
 }
 const salaryEntryModes={
@@ -457,26 +500,44 @@ const salaryEntryModes={
  'Yearly CTC':{label:'Final Yearly Fixed CTC (₹)',name:'yearly CTC',key:'annual'}
 };
 function grossForSalaryTarget(profile,target,config,month,key){
- const inputs=monthlyDefaults(month);
- const value=gross=>calculate({...profile,gross},inputs,config,month)[key];
- const limit=100000000;
- const floor=minimumGross(profile,config);
+ const inputs=monthlyDefaults(month),limit=100000000,floor=minimumGross(profile,config);
  if(floor>limit)return 0;
+ const cache=new Map();
+ const estimate=gross=>{
+  if(!cache.has(gross))cache.set(gross,calculate({...profile,gross},inputs,config,month));
+  return cache.get(gross);
+ };
+ const value=gross=>estimate(gross)[key];
  if(value(floor)>target)return 0;
- if(value(floor)===target)return floor;
- let lo=floor,hi=Math.max(floor,Math.min(limit,key==='annual'?Math.ceil(target/12):target));
- while(value(hi)<target){
-  if(hi===limit)return 0;
-  hi=Math.min(limit,hi*2);
+ // Employers' ESI and configured statutory bonus provisions can drop at the wage ceiling.
+ // PT changes at fixed-gross slabs. Solve within each band, not across a large jump.
+ function wageCross(cap){
+  if(estimate(floor).regularWage>cap)return floor;
+  if(estimate(limit).regularWage<=cap)return limit+1;
+  let lo=floor,hi=limit;
+  while(hi-lo>1){const mid=Math.floor((lo+hi)/2);if(estimate(mid).regularWage>cap)hi=mid;else lo=mid;}
+  return hi;
  }
- // Keep a gross below target on the left and an amount meeting it on the right.
- // Contributions and tax slabs can cause small downward jumps in take-home.
- while(hi-lo>1){
-  const mid=Math.floor((lo+hi)/2);
-  if(value(mid)>=target)hi=mid;
-  else lo=mid;
+ const breaks=[floor,limit+1];
+ if(profile.esi==='Auto')breaks.push(wageCross(config.esiCap));
+ if(key!=='take'&&bonusSelection(profile)==='Use configured rate')breaks.push(wageCross(config.bonusLimit));
+ if(key==='take'&&profile.pt)breaks.push(...ptSchedule(config,month).limits.map(v=>Math.floor(v)+1));
+ const sorted=[...new Set(breaks.filter(v=>v>=floor&&v<=limit+1))].sort((a,b)=>a-b);
+ let best=0;
+ for(let i=0;i<sorted.length-1;i++){
+  const start=sorted[i],end=sorted[i+1]-1;
+  if(best&&start>best+8)break;
+  let lo=start,hi=end;
+  if(value(start)>=target){best=best?Math.min(best,start):start;continue;}
+  if(value(end)<target){
+   // Check a few rupees either side of discontinuities and rounding.
+   for(let g=Math.max(start,end-8);g<=end;g++)if(value(g)>=target){best=best?Math.min(best,g):g;break;}
+   continue;
+  }
+  while(hi-lo>1){const mid=Math.floor((lo+hi)/2);if(value(mid)>=target)hi=mid;else lo=mid;}
+  for(let g=Math.max(start,hi-12);g<=Math.min(end,hi+12);g++)if(value(g)>=target){best=best?Math.min(best,g):g;break;}
  }
- return hi;
+ return best;
 }
 function grossForBasic(profile,target,config){
  const basic=gross=>fixedSalary({...profile,gross},config)[0];
@@ -493,9 +554,10 @@ function grossForBasic(profile,target,config){
 }
 function salaryStructureIssue(form){
  const profile=employeePayProfile(form,0);
+ if(form.elements.calcMonth&&!validMonth(form.elements.calcMonth.value))return 'Select a valid payroll month.';
  if(form.elements.leaveDays?.value===''||!Number.isInteger(profile.leaveDays)||profile.leaveDays<0||profile.leaveDays>365)return 'Enter annual leave days between 0 and 365 (whole days).';
  const a=profile.allowanceAmounts;
- if(!allowanceKeys.every(k=>a[k]===null||(Number.isSafeInteger(a[k])&&a[k]>=0&&a[k]<=100000000)))return 'Enter non-negative whole-rupee allowance amounts, or leave blank for automatic calculation.';
+ if(!allowanceKeys.filter(k=>k!=='responsibility'||a.responsibilityEnabled).every(k=>a[k]===null||(Number.isSafeInteger(a[k])&&a[k]>=0&&a[k]<=100000000)))return 'Enter non-negative whole-rupee allowance amounts, or leave blank for automatic calculation.';
  if(profile.wageStructure===percentageSplit)return '';
  const floor=employeeWageFloor(profile,state.config);
  if(!Number.isSafeInteger(floor)||floor<1||floor>100000000)return 'Enter a verified monthly minimum wage in whole rupees.';
@@ -535,7 +597,8 @@ function renderPfComparison(form,gross){
  const [capped,full]=estimates;
  const same=capped.pf===full.pf&&capped.erPf===full.erPf;
  const message=same?'Capped and Full give the same PF contribution for this salary.':'The capped estimate reduces employer PF by '+whole.format(full.erPf-capped.erPf)+' per month compared with Full, where capping is permitted.';
- panel.innerHTML='<details open><summary>Compare PF and company cost</summary><p><strong>'+message+'</strong></p><div class="table"><table><thead><tr><th scope="col">Monthly estimate</th>'+
+ const wasOpen=panel.querySelector?.('details')?.open??false;
+ panel.innerHTML='<details'+(wasOpen?' open':'')+'><summary>Compare PF and company cost</summary><p><strong>'+message+'</strong></p><div class="table"><table><thead><tr><th scope="col">Monthly estimate</th>'+
  modes.map(mode=>'<th scope="col" class="num">'+mode+(mode===selectedMode?'<br><small>Selected</small>':'')+'</th>').join('')+
  '</tr></thead><tbody>'+rows.map(([label,key])=>'<tr><th scope="row">'+label+'</th>'+
  estimates.map(x=>'<td class="num">'+whole.format(shown(x,key))+'</td>').join('')+'</tr>').join('')+
@@ -545,12 +608,24 @@ function renderPfComparison(form,gross){
 
  return estimates[modes.indexOf(selectedMode)]??capped;
 }
+function contributionPeriod(m){
+ const [y,month]=m.split('-').map(Number);
+ return month>=10?y+'-10':month>=4?y+'-04':(y-1)+'-10';
+}
+function initialPayrollInputs(e,c,m){
+ const p=monthlyDefaults(m);
+ if(e.esi==='Auto'&&c.auditVersion===12){
+  const previous=state.records.some(r=>r.id===e.id&&r.month<m&&contributionPeriod(r.month)===contributionPeriod(m)&&r.inputs.reviewed&&calculate(r.employee,r.inputs,r.config,r.month).covered);
+  if(previous&&calculate(e,p,c,m).regularWage>c.esiCap)p.esiContinue=true;
+ }
+ return p;
+}
 let draft=null;
 function payrollView(reset=true){
  if(reset){
   const r=record(selected);
   const e=state.people.find(x=>x.id===selected);
-  draft=r?snapshot(r):e?{id:e.id,month:activeMonth,employee:snapshot(e),config:snapshot(state.config),inputs:monthlyDefaults(activeMonth),updated:null}:null;
+  draft=r?snapshot(r):e?{id:e.id,month:activeMonth,employee:snapshot(e),config:snapshot(state.config),inputs:initialPayrollInputs(e,state.config,activeMonth),updated:null}:null;
  }
  const personOptions=state.people.map(e=>'<option value="'+html(e.id)+'"'+(selected===e.id?' selected':'')+'>'+html(e.name+' · '+e.code)+'</option>').join('');
  const head='<div class="bar"><div><h1>Employee payroll</h1><div class="muted">'+html(monthText(activeMonth))+'</div></div>'+button('register','Back to register')+'</div><label class="no-print">Employee<select id="payPerson"><option value="">Choose an employee</option>'+personOptions+'</select></label>';
@@ -593,7 +668,7 @@ function settingsView(){
  zoneAWages.map(({category},i)=>field('zoneARate'+i,category+' (₹/month)',schedule.monthly[i],{min:1,max:100000000,step:1})).join('')+
  field('zoneAFrom','Effective from',schedule.from,{type:'month'})+field('zoneAThrough','Effective through',schedule.through,{type:'month'})+
  '</div><details><summary>Monthly incentive caps</summary><div class="grid">'+incentiveNames.map((n,i)=>field('cap'+i,n+' (₹)',c.caps[i])).join('')+'</div></details>'+
- '<details><summary>Payroll assumptions and professional tax</summary><div class="notice">These are the starting assumptions from your workbook. Confirm employee coverage and the applicable wages, deductions and provisions before processing payroll. Bonus provision uses a full-year estimate unless you enter an override.</div><div class="grid">'+
+ '<details><summary>Payroll assumptions and professional tax</summary><div class="notice">Confirm employee coverage, statutory limits and state-specific wages before processing payroll. Standard West Bengal PT rates apply from October 2026; earlier months use the previous standard slabs when the current defaults are unchanged. Bonus provision uses a full-year estimate unless you enter an override.</div><div class="grid">'+
  models.map(([k,l,min,max])=>field(k,l,c[k],{min,max,step:'any'})).join('')+
  c.ptLimits.map((v,i)=>field('ptLimit'+i,'PT threshold '+(i+1)+' (₹)',v)).join('')+
  c.ptRates.map((v,i)=>field('ptRate'+i,'PT rate '+(i+1)+' (₹)',v)).join('')+
@@ -605,7 +680,7 @@ function applyAllowanceStructure(data){
  c.bonusBudgetUsesWages=true;
  c.alignBasicToWageTest=true;
  c.separateMonthlyBonusOverride=true;
- if(c.allowanceSplitVersion===3&&c.allowancePercentages)return data;
+ if(c.allowanceSplitVersion===3&&c.allowancePercentages){c.auditVersion=12;return data;}
  if(c.allowanceSplitVersion===3)return enableAutomaticAllowancePolicy(data);
  if(c.hraSplitVersion===2 && c.rates.every((rate,index)=>index===1||rate===0)){
   c.allowanceSplitVersion=3;
@@ -629,6 +704,7 @@ function enableAutomaticAllowancePolicy(data){
   return {...e,allowanceAmounts:{hra:f[2],conveyance:f[5],meal:f[6],responsibility:a.responsibility??f[4],responsibilityEnabled:a.responsibilityEnabled,conveyanceVerified:a.conveyanceVerified}};
  });
  c.allowancePercentages={...defaultAllowancePercentages};
+ c.auditVersion=12;
  return data;
 }
 function validAllowancePercentages(rates){
@@ -838,6 +914,11 @@ app.addEventListener('input',ev=>{
  const el=ev.target;
  if(el.id==='search'){query=el.value;document.querySelector('#recordTable').innerHTML=recordTable(state.records.filter(r=>r.month===activeMonth&&[r.employee.name,r.employee.code,r.employee.store].join(' ').toLowerCase().includes(query.toLowerCase())));}
  if(el.form?.id==='employeeForm'){
+  if(el.name==='calcMonth'&&validMonth(el.value))activeMonth=el.value;
+  if(el.name==='responsibilityEnabled'){
+   const manual=el.form.elements.responsibilityManual;
+   if(manual)manual.checked=false;
+  }
   // Preserve the entered amount when changing salary input mode.
   if(el.name==='wageStructure'&&el.value!==percentageSplit&&el.form.elements.salaryMode.value==='Monthly basic'){
    const previous=Number(el.form.elements.gross.value);
@@ -861,6 +942,7 @@ app.addEventListener('input',ev=>{
 app.addEventListener('change',async ev=>{
  const el=ev.target;
  if(el.id==='month'&&validMonth(el.value)){activeMonth=el.value;render()}
+ if(el.name==='calcMonth'&&el.form?.id==='employeeForm'&&validMonth(el.value)&&activeMonth!==el.value){activeMonth=el.value;employeePreview()}
  if(el.id==='payPerson'){selected=el.value;payrollView();}
  if(el.id==='restoreFile'&&el.files[0]){
   try{
@@ -900,6 +982,9 @@ app.addEventListener('submit',ev=>{
  if(f.id==='payForm'){
   if(datedWageFloorExpired(draft.employee,draft.month,draft.config)){say('The selected wage preset is outside its effective period. Use the verified rate for this month or load updated settings.');return;}
   const inputs=readPay();
+   const estimate=calculate(draft.employee,inputs,draft.config,draft.month);
+   if(draft.config.auditVersion===12&&draft.employee.gross!==undefined&&(draft.employee.gross<minimumGross(draft.employee,draft.config)||estimate.fixed[0]<Math.max(1,employeeWageFloor(draft.employee,draft.config)))){say('Basic Pay or fixed allowances no longer meet the selected salary structure. Review the employee profile before saving.');return}
+   if(estimate.covered&&estimate.esiWage>0&&inputs.esiDays<=0){say('Enter actual ESI wage days before saving.');return}
    if(inputs.responsibilityDays!=null&&inputs.responsibilityDays>inputs.paid){say('Responsibility days cannot exceed paid days.');return;}
    const r={...draft,inputs,updated:new Date().toISOString()};
   const i=next.records.findIndex(x=>x.id===r.id&&x.month===r.month);
