@@ -1,18 +1,28 @@
-# Hollywood Laundry Payroll — GitHub Pages edition
+# Hollywood Laundry Service — Payroll & CTC Calculator
+**Version 17 — final report options and agency cost update**
 
-Static web application. Original calculation engine, exports, backup format and payroll screens retained. No Python server required. Opens on salary calculator by default. Sample employee is fictional as labeled in original.
+## Start
+Open `index.html` in a modern browser after extracting the ZIP, or host the three application files at the root of GitHub Pages. The application is self-contained: no server, login, external libraries or internet connection is needed for calculations and individual PDF/Excel exports.
 
-## Publish
-1. Create a new GitHub repository named `hollywood-payroll` (public for free GitHub Pages hosting).
-2. Extract this ZIP and upload all files at the repository root, not inside another folder. Commit to `main`.
-3. Open Settings > Pages > Build and deployment > Deploy from a branch. Choose `main` and `/ (root)`, then Save.
-4. Once deployed, open `https://YOUR-USERNAME.github.io/hollywood-payroll/`.
+Live deployment: https://hollywood-rahul.github.io/CTC-Calculator/
 
-## Data and privacy
-This is a public calculator and single-browser workspace, not a secure multi-user payroll system. Do not upload backups or actual employee data to GitHub. Browser storage is not encrypted by this app, and is shared by pages on the same origin. Use fictional data on public/shared devices. For real payroll, use an authenticated private deployment with a database and access controls. Export backups from the old app and restore only in a trusted private workspace. No automatic cross-device sync.
+## Working with the calculator
+- Salary calculator and CTC calculator support gross, Basic Pay, target take-home, monthly CTC and annual CTC.
+- New employee profiles use Basic Pay plus genuine HRA. Existing contractual salary structures and saved payroll snapshots are retained. Annual leave days are adjustable; the leave provision uses gross salary divided by 26, multiplied by the entered days.
+- Agency fee is optional: select no agency, percentage of gross cash earnings, or a fixed monthly rupee fee. The fixed fee does not pro-rate for attendance. Agency fee, configured unrecoverable GST and additional company costs are separate from employee CTC. Verify GST against the actual invoice.
+- Set the agency fee in the salary/CTC calculator or employee profile. When clicking PDF, Excel or Print, choose whether the report includes gratuity and agency cost. These report-only choices do not modify the saved employee or payroll record. Gratuity and agency items are entirely omitted when unchecked; totals are recalculated. Removing a provision from a report does not waive legal entitlement.
+- Direct PDF exports use a single physical A4 page, with employee name, code and month in the filename. Excel supports salary/CTC and individual monthly payroll reports. Browser Print uses the print stylesheet; browser/printer settings may affect pagination and filename.
+- Monthly register outputs offer report inclusion choices for gratuity (where recorded) and agency costs.
+- Use Employees to add, edit, run payroll or permanently delete employee profiles. Historical payroll records can be retained separately or permanently deleted after confirmation.
+- Download backups in Settings regularly. Restoring replaces local browser data.
+
+## Deployment
+Upload `index.html`, `app.js`, `styles.css` and this README into the root of the repository. Commit to `main` and configure GitHub Pages: Settings > Pages > Deploy from a branch > main > / (root). Do not upload employee data or backup files.
+
+## Privacy and limitations
+This static application stores employee information in the current browser's local storage. It is not an authenticated, encrypted, multi-user payroll system. Do not enter confidential employee data on public or shared devices, and do not commit payroll backups to GitHub. Local browser records do not automatically sync across devices. Back up before migrating hosts.
+
+Statutory rates and assumptions are editable in Settings and must be verified against applicable law, effective dates, eligibility, minimum wages, employer coverage, employee history and invoices before actual payroll or statutory filing. The app is a planning and payroll record tool, not a legal compliance guarantee.
 
 ## Verification
-JavaScript syntax checked with Node. Full browser and statutory compliance testing not performed. Original rates and calculation assumptions preserved; verify with payroll professional before use.
-
-## Future architecture
-Private repository, authenticated frontend, server-side payroll validation, PostgreSQL database, organization/branch scoped authorization, audit trail, approval and payroll locking, encrypted backups. These are not implemented in this static edition.
+Regression tests cover statutory calculation behavior, salary modes, allowance and leave calculations, backup compatibility, employee deletion, agency fee modes and GST, report options, and actual one-page direct PDF and Excel generation with synthetic data.
