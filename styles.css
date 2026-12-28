@@ -355,3 +355,4 @@ td,th{padding:8px 9px}
 .pf-option input:disabled+span{background:#f0f2ee;color:#6d766c;border-style:dashed}
 .pf-option input:disabled+span small{color:#6d766c}
 .pf-status{font-size:12px;color:var(--muted);line-height:1.45;margin:8px 0 0}
+.pf-off-banner{margin:0 0 10px;padding:10px 13px;background:#e7f2e8;border:1px solid #b7cfbc;border-radius:7px;color:#204f35;font-size:13px;line-height:1.45}

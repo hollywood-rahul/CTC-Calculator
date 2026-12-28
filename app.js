@@ -292,7 +292,7 @@ function calculate(e,p,c,m,fixed){
  const agency=agencyAmount(e,gross);
  const feeGst=rnd(agencyConfigured(e)?(gross+erPf+edli+admin+erEsi+(lwf?c.lwfEmployer:0)+p.reimburse+bonus+gratuity-p.bonusCash+agency)*c.gst/100*(1-c.gstRecovery/100):0);
  const company=rnd(ctc+agency+feeGst+e.relief+p.reimburse+p.oneOff);
- return {gratuityIncluded:!!e.gratuity,pfExclusionRejected,esiExclusionRejected,esiOverrideRejected,pfCap:c.pfCap,guarded,pfStatus:e.pf==='Excluded'?'Verified exclusion (subject to evidence)':e.pf==='Full'?'Full eligible wages':'Capped at '+whole.format(c.pfCap),leave,leaveAnnual,leaveDays,modern,verifiedConveyance,excludedFixed,covered,esiStatus,esiCap:c.esiCap,esiWage:ew,esiDays,esiDailyExempt:c.esiDailyExempt,esiDailyExempted:covered&&esiDays>0&&ew<=c.esiDailyExempt*esiDays,responsibilityEarned:earned[4],bonusMode,annualBonus,bonusBudgetBase,bonusBudgetLabel,bonusWage,bonusCeiling:Math.max(applicableMin,c.bonusFloor),bonusEligible:regularWage<=c.bonusLimit,fixed,grossFixed,grossEarned,fixedIncluded,exclusionThreshold:c.excludedShare,regularWage,statutoryWage,gross,incentive,ot,pf,pfWage:pfBase(statutoryWage),erPf,edli,admin,esi,erEsi,pt,lwf,take,ctc,ctcParts,fixedCtc:rnd(fixedCtc),annual:rnd(fixedCtc*12),company,companyWithoutAgency:rnd(company-agency-feeGst),agencyMode:agencyMode(e),agencyRate:agencyMode(e)==='Percentage'?(e.agencyFee||0):0,bonus,gratuity,erCosts,agency,feeGst,cash:rnd(take+p.reimburse),warnings:[esiOverrideRejected?'ESI override would reduce the modelled statutory wage; the modelled wage has been retained. Review with payroll compliance before changing it.':'',pfExclusionRejected?'PF exclusion not permitted on the supplied facts; capped statutory contribution has been calculated.':'',esiExclusionRejected?'ESI exclusion conflicts with eligibility or continuing coverage; statutory ESI has been calculated.':'',guarded&&m==='2026-09'?'PF wage ceiling changed on 17 September 2026; verify transitional payroll with EPFO.':'',annualBonus==null&&['Pending review','Enter annual provision'].includes(bonusMode)?'Bonus provision is pending review. Confirm before finalising payroll.':'',zoneAWages.slice(1).some(rate=>rate.option===e.wageStructure)?'Zone A reference rate selected. Verify the wage schedule for this employee’s role.':'',datedWageFloorExpired(e,m,c)?'This wage preset is outside its effective period. Set the rates for this payroll month.':'',fixedIncluded<applicableMin?'Check the entered minimum wage against included fixed wages.':'',c.auditVersion===12&&employeeWageFloor(e,c)>0&&fixed[0]<employeeWageFloor(e,c)?'Basic Pay is below the selected wage floor; adjust the employee profile.':'',c.auditVersion!==12&&modern&&fixed[5]>0&&!verifiedConveyance?'Conveyance is included in statutory wages until its exclusion is verified.':'',c.auditVersion===12&&bonusMode==='Not applicable'&&regularWage<=c.bonusLimit?'Bonus marked not applicable; confirm statutory eligibility before payroll.':'',modern&&e.esi==='Excluded'&&regularWage<=c.esiCap?'ESI manually excluded despite wages within the ceiling. Confirm lawful exclusion before payroll.':'',modern&&e.esi==='Covered'&&regularWage>c.esiCap&&!continued?'ESI retained above the entry ceiling. Confirm contribution-period continuation or other lawful coverage.':'',modern&&covered&&ew>0&&p.esiDays<=0?'Enter the correct ESI wage days to determine the daily-wage exemption.':'',modern&&p.responsibilityDays!=null&&p.responsibilityDays>p.paid?'Responsibility days cannot exceed paid days. Review before saving.':'',pf+esi+pt+lwf+p.tds+p.deductions>statutoryWage/2?'Review deductions against the modeled wage limit.':'',take<0?'Take-home is negative. Review payroll inputs.':''].filter(Boolean)};
+ return {gratuityIncluded:!!e.gratuity,pfOff:guarded&&e.pf==='Excluded',pfExclusionRejected,esiExclusionRejected,esiOverrideRejected,pfCap:c.pfCap,guarded,pfStatus:e.pf==='Excluded'?'Verified exclusion (subject to evidence)':e.pf==='Full'?'Full eligible wages':'Capped at '+whole.format(c.pfCap),leave,leaveAnnual,leaveDays,modern,verifiedConveyance,excludedFixed,covered,esiStatus,esiCap:c.esiCap,esiWage:ew,esiDays,esiDailyExempt:c.esiDailyExempt,esiDailyExempted:covered&&esiDays>0&&ew<=c.esiDailyExempt*esiDays,responsibilityEarned:earned[4],bonusMode,annualBonus,bonusBudgetBase,bonusBudgetLabel,bonusWage,bonusCeiling:Math.max(applicableMin,c.bonusFloor),bonusEligible:regularWage<=c.bonusLimit,fixed,grossFixed,grossEarned,fixedIncluded,exclusionThreshold:c.excludedShare,regularWage,statutoryWage,gross,incentive,ot,pf,pfWage:pfBase(statutoryWage),erPf,edli,admin,esi,erEsi,pt,lwf,take,ctc,ctcParts,fixedCtc:rnd(fixedCtc),annual:rnd(fixedCtc*12),company,companyWithoutAgency:rnd(company-agency-feeGst),agencyMode:agencyMode(e),agencyRate:agencyMode(e)==='Percentage'?(e.agencyFee||0):0,bonus,gratuity,erCosts,agency,feeGst,cash:rnd(take+p.reimburse),warnings:[esiOverrideRejected?'ESI override would reduce the modelled statutory wage; the modelled wage has been retained. Review with payroll compliance before changing it.':'',pfExclusionRejected?'PF exclusion not permitted on the supplied facts; capped statutory contribution has been calculated.':'',esiExclusionRejected?'ESI exclusion conflicts with eligibility or continuing coverage; statutory ESI has been calculated.':'',guarded&&m==='2026-09'?'PF wage ceiling changed on 17 September 2026; verify transitional payroll with EPFO.':'',annualBonus==null&&['Pending review','Enter annual provision'].includes(bonusMode)?'Bonus provision is pending review. Confirm before finalising payroll.':'',zoneAWages.slice(1).some(rate=>rate.option===e.wageStructure)?'Zone A reference rate selected. Verify the wage schedule for this employee’s role.':'',datedWageFloorExpired(e,m,c)?'This wage preset is outside its effective period. Set the rates for this payroll month.':'',fixedIncluded<applicableMin?'Check the entered minimum wage against included fixed wages.':'',c.auditVersion===12&&employeeWageFloor(e,c)>0&&fixed[0]<employeeWageFloor(e,c)?'Basic Pay is below the selected wage floor; adjust the employee profile.':'',c.auditVersion!==12&&modern&&fixed[5]>0&&!verifiedConveyance?'Conveyance is included in statutory wages until its exclusion is verified.':'',c.auditVersion===12&&bonusMode==='Not applicable'&&regularWage<=c.bonusLimit?'Bonus marked not applicable; confirm statutory eligibility before payroll.':'',modern&&e.esi==='Excluded'&&regularWage<=c.esiCap?'ESI manually excluded despite wages within the ceiling. Confirm lawful exclusion before payroll.':'',modern&&e.esi==='Covered'&&regularWage>c.esiCap&&!continued?'ESI retained above the entry ceiling. Confirm contribution-period continuation or other lawful coverage.':'',modern&&covered&&ew>0&&p.esiDays<=0?'Enter the correct ESI wage days to determine the daily-wage exemption.':'',modern&&p.responsibilityDays!=null&&p.responsibilityDays>p.paid?'Responsibility days cannot exceed paid days. Review before saving.':'',pf+esi+pt+lwf+p.tds+p.deductions>statutoryWage/2?'Review deductions against the modeled wage limit.':'',take<0?'Take-home is negative. Review payroll inputs.':''].filter(Boolean)};
 }
 function seed(){
  const month=isoMonth();
@@ -346,7 +346,7 @@ function takeHomeBreakdown(x,p,c,compact=false){
  (x.incentive?line('Incentives',x.incentive):'')+(x.ot?line('Overtime',x.ot):'')+
  (p.other?line('Other earnings',p.other):'')+(p.bonusCash?line('Statutory bonus paid',p.bonusCash):'')+
  line('Gross cash earnings',x.gross)+
- line(pfLabel,x.pf)+line('Employee ESI',x.esi)+line('Professional tax',x.pt)+
+ (x.pfOff?'<div><dt>PF status</dt><dd>OFF · verified exclusion</dd></div>':line(pfLabel,x.pf))+line('Employee ESI',x.esi)+line('Professional tax',x.pt)+
  (!compact||x.lwf?line('Welfare fund',x.lwf):'')+
  (!compact||p.tds?line('TDS',p.tds):'')+(!compact||p.deductions?line('Other deductions',p.deductions):'')+
  line('<strong>Total deductions</strong>',deductions)+
@@ -366,7 +366,7 @@ function esiBreakdown(x,c,compact=false){
 const fixedCtcSubtotal='Fixed CTC before gratuity';
 const finalFixedCtc='Final Fixed CTC';
 function fixedCtcRows(x){
- const components=x.ctcParts.slice(0,-1);
+ const components=x.ctcParts.slice(0,-1).filter(([label])=>!x.pfOff||!['Employer PF (including EPS)','EDLI','PF administration'].includes(label));
  const subtotal=total(components.map(([, , amount])=>amount));
  return [...components,
   [fixedCtcSubtotal,'Gross pay, employer contributions and bonus provision',subtotal],
@@ -497,7 +497,7 @@ function employeeView(){
   '</div><p id="pfEligibilityNote" class="pf-status" role="status" aria-live="polite"></p></fieldset>'+
   '<div id="pfProof"'+(e.pf==='Excluded'&&hraOnly?'':' hidden')+'>'+
   check('pfExclusionVerified','Verified: no prior/current PF membership, joining wages above applicable ceiling, and no later mandatory coverage',e.pfExclusionVerified===true)+
-  '<small>Check UAN, Form 11 or current prescribed declaration, joining wage and coverage history. An existing member does not lose membership on a salary increase.</small></div>'+
+  '<small>Eligibility confirmed. Uncheck to turn PF back on. Retain the membership and joining-wage verification.</small></div>'+
   select('esi','ESI coverage',['Auto','Covered','Excluded'],e.esi,mode=>({Auto:'Automatic · statutory wage ceiling',Covered:'Confirmed covered / continuing',Excluded:'Verified excluded'})[mode]);
  const benefits=[['pt','Professional tax'],['lwf','Labour welfare fund']].map(([k,l])=>check(k,l,e[k])).join('');
  const agencyInput=select('agencyMode','Agency fee basis',agencyModes,agencyMode(e),v=>({None:'No agency fee',Percentage:'Percentage of gross earnings',Fixed:'Fixed monthly fee (₹)'})[v])+
@@ -509,7 +509,7 @@ function employeeView(){
   (e.id?'<small>'+html(e.name)+' · '+html(e.code)+'</small>':'')+'</div><div class="actions">'+
   (calculator?'':button('people','Back to employees'))+button('salaryPdf','PDF','primary')+button('salaryExcel','Excel')+button('printSalary','Print')+
   (calculator?'':'<button type="submit" form="employeeForm" class="primary">Save employee</button>')+'</div></div>'+
-  '<div class="calculator-workspace"><form id="employeeForm" class="employee-inputs">'+(calculator?'<details class="input-card export-identity"><summary>Employee details for reports</summary><div class="grid employee-id">'+details+'</div></details>':exp)+
+  '<div class="calculator-workspace"><form id="employeeForm" class="employee-inputs" data-last-pf-on="'+(e.pf==='Full'?'Full':'Capped')+'">'+(calculator?'<details class="input-card export-identity"><summary>Employee details for reports</summary><div class="grid employee-id">'+details+'</div></details>':exp)+
   '<article class="input-card"><h2 class="form-heading">Salary &amp; leave</h2><div class="grid salary-controls">'+salary+structure+
   '<div class="input-pair">'+field('calcMonth','Payroll month',activeMonth,{type:'month'})+
   field('leaveDays','Annual leave days',e.leaveDays??14,{min:0,max:365,step:1})+'</div></div>'+
@@ -533,6 +533,26 @@ function bonusComparison(x){
  '<div><dt>Estimated statutory minimum (full year)</dt><dd>'+minimum+'</dd></div></dl>'+
  (x.bonusEligible&&provision<estimatedMinimum?'<p class="muted"><strong>Review:</strong> selected provision is below the modelled annual minimum.</p>':'')+
  '<small>Verify actual service, applicable limits and statutory minimum at payout.</small></section>';
+}
+function restorePfOn(form){
+ form.elements.pf.value=form.dataset?.lastPfOn==='Full'?'Full':'Capped';
+ if(form.elements.pfExclusionVerified)form.elements.pfExclusionVerified.checked=false;
+}
+function handlePfChoice(form){
+ const mode=form.elements.pf.value;
+ if(mode!=='Excluded'){
+  if(form.dataset)form.dataset.lastPfOn=mode;
+  if(form.elements.pfExclusionVerified)form.elements.pfExclusionVerified.checked=false;
+  return;
+ }
+ const proof=form.elements.pfExclusionVerified;
+ if(proof?.checked)return;
+ const gross=resolveSalaryGross(form),profile=employeePayProfile(form,gross||0),c=pfRulesForMonth(state.config,activeMonth);
+ const eligibility=gross?pfOffEligibility(profile,c,fixedSalary(profile,c)):null;
+ if(!eligibility?.eligible){restorePfOn(form);say('PF remains ON because this salary or prior membership does not allow exclusion.');return;}
+ const approved=confirm('Confirm PF exclusion for this employee?\n\nI have verified the joining wages exceeded the applicable ceiling, the employee has no prior/current PF membership requiring coverage, and no later mandatory coverage applies. I have checked the prescribed declaration and membership history.\n\nOK = turn PF OFF and calculate zero PF. Cancel = keep PF ON.');
+ if(approved&&proof)proof.checked=true;
+ else restorePfOn(form);
 }
 function employeePreview(){
  const f=document.querySelector('#employeeForm');
@@ -561,21 +581,24 @@ function employeePreview(){
  const previewFixed=gross?fixedSalary(profile,previewConfig):null;
  const eligibility=previewFixed?pfOffEligibility(profile,previewConfig,previewFixed):null;
  const offChoice=document.querySelector('#pfOffChoice'),pfNote=document.querySelector('#pfEligibilityNote');
- // A selected but ineligible legacy exclusion stays visible as a warning until corrected.
- // Otherwise prevent selecting Off where PF is mandatory or the salary is not yet known.
- if(offChoice)offChoice.disabled=profile.pf!=='Excluded'&&!eligibility?.eligible;
+ // A PF OFF selection is shown only when eligibility is actually verified.
+ if(profile.pf==='Excluded'&&(!eligibility?.eligible||!profile.pfExclusionVerified)){
+  restorePfOn(f);
+  say('PF remains ON: off requires valid wages, no recorded prior coverage and verified eligibility.');
+  employeePreview();return;
+ }
+ if(offChoice)offChoice.disabled=!eligibility?.eligible;
  if(pfNote){
   let message;
   if(!eligibility)message='Enter a valid salary to check PF OFF eligibility.';
   else if(profile.pfPreviouslyCovered)message='PF ON required: existing PF membership or prior coverage is recorded.';
   else if(!eligibility.eligible)message='PF ON required: modelled eligible wages '+cash(eligibility.wages)+' do not exceed the '+whole.format(previewConfig.pfCap)+' ceiling.';
   else if(profile.pf==='Excluded'&&profile.pfExclusionVerified)message='PF OFF · verified exclusion selected. Employee PF, employer PF, EDLI and PF administration are zero.';
-  else if(profile.pf==='Excluded')message='PF ON until you verify membership and joining-wage eligibility below.';
-  else message='PF OFF available for verified exclusions: modelled eligible wages exceed '+whole.format(previewConfig.pfCap)+'. Gross salary alone is not the test.';
+  else message='PF OFF available for verified exclusions: modelled eligible wages exceed '+whole.format(previewConfig.pfCap)+'. Select OFF to confirm eligibility.';
   pfNote.textContent=message;
  }
  const basicWageNote=document.querySelector('#basicWageNote');
- if(basicWageNote){const floor=employeeWageFloor(profile,previewConfig)||previewConfig.minWage;basicWageNote.textContent=previewFixed&&hraOnly&&profile.hraApplicable!==false?('Minimum '+whole.format(floor)+' · Modelled Basic '+whole.format(previewFixed[0])+'. '+(previewFixed[0]>floor?'Includes employer PF and a conservative bonus reserve of '+whole.format(hraOnlyBonusReserve(profile,previewConfig))+' for the wage test; the minimum is not a fixed Basic.':'The minimum rate already meets the modelled wage test.')):previewFixed&&hraOnly?'No genuine HRA selected; Basic equals gross.':'Selected rates are minimum wage benchmarks.';}
+ if(basicWageNote){const floor=employeeWageFloor(profile,previewConfig)||previewConfig.minWage;basicWageNote.textContent=previewFixed&&hraOnly&&profile.hraApplicable!==false?('Minimum '+whole.format(floor)+' · Modelled Basic '+whole.format(previewFixed[0])+'. '+(previewFixed[0]>floor?(profile.pf==='Excluded'?'Basic retains the conservative wage-test benchmark; actual PF contributions are zero.':'Includes employer PF and a conservative bonus reserve of '+whole.format(hraOnlyBonusReserve(profile,previewConfig))+' for the wage test; the minimum is not a fixed Basic.'):'The minimum rate already meets the modelled wage test.')):previewFixed&&hraOnly?'No genuine HRA selected; Basic equals gross.':'Selected rates are minimum wage benchmarks.';}
  const hra=document.querySelector('#standardHra');
  if(hra)hra.value=previewFixed?String(previewFixed[2]):'';
  document.querySelector('#salaryAmountLabel').textContent=mode.label;
@@ -587,12 +610,12 @@ function employeePreview(){
   preview.innerHTML='<div class="result-card empty-result"><h2>Salary calculation</h2><p role="alert">'+html(message)+'</p></div>';
   return;
  }
- const standardNote=standard?'<p class="target-note">PF wage: <strong>'+cash(estimate.pfWage)+'</strong> · Basic Pay: <strong>'+cash(estimate.fixed[0])+'</strong>. '+(Math.abs(estimate.pfWage-estimate.fixed[0])<.01?'Equal for this fixed salary.':'Coverage, ceiling or wage adjustments affect PF.')+(hraOnly?' '+html(estimate.pfStatus)+'.':'')+'</p>':'';
+ const standardNote=estimate.pfOff?'<p class="target-note"><strong>PF OFF — verified exclusion.</strong> No employee or employer PF contribution.</p>':standard?'<p class="target-note">PF wage: <strong>'+cash(estimate.pfWage)+'</strong> · Basic Pay: <strong>'+cash(estimate.fixed[0])+'</strong>. '+(Math.abs(estimate.pfWage-estimate.fixed[0])<.01?'Equal for this fixed salary.':'Coverage, ceiling or wage adjustments affect PF.')+(hraOnly?' '+html(estimate.pfStatus)+'.':'')+'</p>':'';
  const targetNote=mode.key?'<p class="target-note">Requested '+mode.name+' <strong>'+cash(entered)+'</strong> · Calculated <strong>'+cash(estimate[mode.key])+'</strong></p>':'';
  const warnings=estimate.warnings.length?'<div class="notice compact-notice" role="status"><strong>Review before payroll</strong><ul>'+estimate.warnings.map(w=>'<li>'+html(w)+'</li>').join('')+'</ul></div>':'';
  const extraCost=agencyConfigured(profile)||profile.relief>0?companyCostCard(estimate,profile,estimateInputs(profile,state.config,activeMonth),false):'';
  preview.innerHTML='<div class="cards result-metrics">'+metric('Fixed monthly gross',gross)+metric('Estimated take-home',estimate.take)+
-  metric('Final monthly fixed CTC',estimate.fixedCtc)+metric('Final yearly fixed CTC',estimate.annual)+'</div>'+targetNote+warnings+
+  metric('Final monthly fixed CTC',estimate.fixedCtc)+metric('Final yearly fixed CTC',estimate.annual)+'</div>'+(estimate.pfOff?'<p class="pf-off-banner" role="status"><strong>PF OFF — ₹0 deducted and ₹0 employer PF cost.</strong> PF contribution rows are excluded from this calculation.</p>':'')+targetNote+warnings+
   '<div class="calc-columns"><article class="result-card"><h3>Fixed salary breakup</h3>'+salaryBreakdown(estimate.fixed,gross)+'</article>'+
   '<article class="result-card">'+takeHomeBreakdown(estimate,monthlyDefaults(activeMonth),state.config,true)+'</article></div>'+
   '<article class="result-card ctc-card">'+ctcBreakdown(estimate)+'</article>'+extraCost+
@@ -728,7 +751,7 @@ function renderPfComparison(form,gross){
  const same=capped.pf===full.pf&&capped.erPf===full.erPf;
  const message=same?'Capped and Full give the same PF contribution for this salary.':'The capped estimate reduces employer PF by '+whole.format(full.erPf-capped.erPf)+' per month compared with Full, where capping is permitted.';
  const wasOpen=panel.querySelector?.('details')?.open??false;
- panel.innerHTML='<details'+(wasOpen?' open':'')+'><summary>Compare PF and company cost</summary><p><strong>'+message+'</strong></p><div class="table"><table><thead><tr><th scope="col">Monthly estimate</th>'+
+ panel.innerHTML='<details'+(wasOpen?' open':'')+'><summary>Compare alternative PF scenarios (not additional charges)</summary><p><strong>'+message+'</strong></p><div class="table"><table><thead><tr><th scope="col">Monthly estimate</th>'+
  modes.map(mode=>'<th scope="col" class="num">'+({Capped:'PF ON · Capped',Full:'PF ON · Full',Excluded:'PF OFF · Verified only'})[mode]+(mode===selectedMode?'<br><small>Selected</small>':'')+'</th>').join('')+
  '</tr></thead><tbody>'+rows.map(([label,key])=>'<tr><th scope="row">'+label+'</th>'+
  estimates.map(x=>'<td class="num">'+whole.format(shown(x,key))+'</td>').join('')+'</tr>').join('')+
@@ -916,7 +939,7 @@ function salaryExcel(e,x,opts={}){
   ['Gross salary','',x.grossFixed,rnd(x.grossFixed*12)],[],
   ['Take-home detail','Basis','Monthly (INR)',''],
   ...(payroll?[['Earned fixed salary','',x.grossEarned],...[["Incentives",x.incentive],["Overtime",x.ot],["Other earnings",p.other],["Bonus paid",p.bonusCash]].filter(([,v])=>v).map(([label,v])=>[label,'',v]),['Gross cash earnings','',x.gross]]:[]),
-  ['Employee PF','',x.pf],['ESI coverage',x.esiStatus],['ESI entry wage','',rnd(x.regularWage)],['ESI contribution wage','',x.esiWage],['Employee ESI','',x.esi],
+  (x.pfOff?['PF status','OFF · verified exclusion']:['Employee PF','',x.pf]),['ESI coverage',x.esiStatus],['ESI entry wage','',rnd(x.regularWage)],['ESI contribution wage','',x.esiWage],['Employee ESI','',x.esi],
   ['Professional tax','',x.pt],['Employee welfare fund','',x.lwf],
   ...(payroll&&p.tds?[['TDS','',p.tds]]:[]),...(payroll&&p.deductions?[['Other deductions','',p.deductions]]:[]),
   [payroll?'Net take-home':'Estimated take-home',payroll?'This month':'Full-month estimate',x.take],...(payroll&&p.reimburse?[['Reimbursements','',p.reimburse],['Cash payable','',x.cash]]:[]),[],
@@ -1015,7 +1038,7 @@ function employeeReportModel(e,p,c,m,title,description,includeAgency=false){
  const bonus=reportMoney.format(annualBonus?rnd(annualBonus[2]*12):0);
  const minimum=x.bonusEligible?reportMoney.format(Math.max(100,x.bonusWage)):'Above configured limit';
  const checks=[
-  ['PF wage / ESI coverage',reportMoney.format(x.pfWage)+' / '+x.esiStatus],
+  ['PF status / ESI coverage',(x.pfOff?'OFF (verified)':reportMoney.format(x.pfWage))+' / '+x.esiStatus],
   ['ESI contribution wage / entry ceiling',reportMoney.format(x.esiWage)+' / '+reportMoney.format(x.esiCap)],
   ['Annual bonus budget / modelled minimum',bonus+' / '+minimum],
   
@@ -1264,6 +1287,8 @@ app.addEventListener('input',ev=>{
  const el=ev.target;
  if(el.id==='search'){query=el.value;document.querySelector('#recordTable').innerHTML=recordTable(state.records.filter(r=>r.month===activeMonth&&[r.employee.name,r.employee.code,r.employee.store].join(' ').toLowerCase().includes(query.toLowerCase())));}
  if(el.form?.id==='employeeForm'){
+  if(el.name==='pf')handlePfChoice(el.form);
+  if(el.name==='pfExclusionVerified'&&!el.checked)restorePfOn(el.form);
   if(el.name==='calcMonth'&&validMonth(el.value))activeMonth=el.value;
   // Preserve the entered amount when changing salary input mode.
   if(el.name==='wageStructure'&&el.value!==percentageSplit&&el.form.elements.salaryMode.value==='Monthly basic'){
